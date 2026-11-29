@@ -1,5 +1,7 @@
 /* Kalin calendar — weekly view of every shift across circles */
 /* Page area: gives the calendar breathing room under the header and lets it scroll. */
+body.app.calendar-page { --app-space: clamp(12px, 1.65vw, 24px); }
+
 .view:has(> .cal) {
   flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
   padding: 20px clamp(16px, 3vw, 32px) 28px;
@@ -141,6 +143,15 @@
 
 .shift.open { border: 1px dashed #fcd34d; background: #fffbeb; }
 .shift.open .sh-who { color: #92400e; }
+.shift.open .sh-who::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 7px 1px 0;
+  border-radius: 50%;
+  background: currentColor;
+}
 
 .shift-btn {
   height: 30px; border: 1px solid #dbe2ec; border-radius: 8px; background: #fff;

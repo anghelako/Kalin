@@ -12,6 +12,7 @@
   }
 
   function showMessage(title, text, withCirclesLink) {
+    root.removeAttribute('aria-busy');
     root.replaceChildren();
     const box = el('div', 'page-state');
     box.append(el('h2', '', title), el('p', '', text));
@@ -21,6 +22,15 @@
       box.appendChild(link);
     }
     root.appendChild(box);
+  }
+
+  function showLoading() {
+    const box = el('div', 'page-state');
+    box.setAttribute('role', 'status');
+    box.setAttribute('aria-live', 'polite');
+    box.append(el('h2', '', 'Opening circle…'), el('p', '', 'Loading circle details.'));
+    root.replaceChildren(box);
+    root.setAttribute('aria-busy', 'true');
   }
 
   /* ---------- Cards ---------- */
@@ -840,6 +850,7 @@
     const heading = el('div', 'circle-heading');
     heading.appendChild(el('h1', 'hero-title', thisCircle.name + '’s care circle'));
     if (thisCircle.description) heading.appendChild(el('p', 'hero-desc', thisCircle.description));
+    root.removeAttribute('aria-busy');
     page.append(heading, headerCard(), circleGrid());
     root.replaceChildren(page);
   }
@@ -847,8 +858,13 @@
   /* ---------- Load ---------- */
 
   async function load() {
+    showLoading();
     const user = await window.kalinReady;
-    if (!user || !client) return;
+    if (!user || !client) {
+      root.removeAttribute('aria-busy');
+      root.replaceChildren();
+      return;
+    }
 
     if (!circleId) {
       return showMessage('No circle selected', 'Pick a circle from the sidebar or the Home page.', true);
