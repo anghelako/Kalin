@@ -26,6 +26,12 @@ html[data-theme="dark"] {
   --app-focus: #8db4ff;
 }
 
+html[data-theme="dark"] body.app {
+  --app-bg: #0b1120;
+  --app-soft: #1d2840;
+  --app-focus: #8db4ff;
+}
+
 html[data-theme="dark"] body {
   background: #0b1120;
   color: var(--ink);
@@ -56,7 +62,10 @@ html[data-theme="dark"] #med-dialog,
 html[data-theme="dark"] #item-dialog,
 html[data-theme="dark"] #stock-dialog,
 html[data-theme="dark"] #history-dialog { background: #141c2e; }
-html[data-theme="dark"] .btn-ghost { background: #141c2e; }
+html[data-theme="dark"] .btn-ghost {
+  border-color: #34425f;
+  background: #222d44;
+}
 html[data-theme="dark"] .tag-wait { color: #f5c869; }
 html[data-theme="dark"] .tag-wait { background: #33290f; }
 html[data-theme="dark"] .code-chip { color: #b3bfd4; }
@@ -71,7 +80,11 @@ html[data-theme="dark"] body.app .app-header > :is(.brand-mark, .nav, .app-accou
 html[data-theme="dark"] body.app .side { background: #141c2e; }
 html[data-theme="dark"] body.app .app-header .nav-item.active[aria-disabled] { color: #b3bfd4; }
 html[data-theme="dark"] body.app :is(#profile-actions, #notification-panel) { background: #141c2e; }
-html[data-theme="dark"] body.app .btn-ghost:hover { background: #2a3856; }
+html[data-theme="dark"] body.app .side .nav-toggle:hover { background: #2a3856; }
+html[data-theme="dark"] body.app .btn-ghost:hover {
+  border-color: #435575;
+  background: #2a3856;
+}
 html[data-theme="dark"] body.app .circle-card.add:hover { background: #141c2e; }
 html[data-theme="dark"] body.app .circle-card.pending { background: #141c2e; }
 html[data-theme="dark"] body.app .circle-state { background: #141c2e; }
@@ -133,12 +146,23 @@ html[data-theme="dark"] .opt[aria-checked="true"] { background: #1a2438; }
 html[data-theme="dark"] .opt-count { background: #222d44; }
 html[data-theme="dark"] .sh-you { background: #141c2e; }
 html[data-theme="dark"] .sh-status { color: #34d399; }
-html[data-theme="dark"] .shift.open { background: #2b2410; }
-html[data-theme="dark"] .shift.open { border: 1px dashed #5a4a1a; }
+html[data-theme="dark"] .shift.open { background: #30394f; }
+html[data-theme="dark"] .shift.open { border: 1px dashed #b58b25; }
 html[data-theme="dark"] .shift.open .sh-who { color: #fcd34d; }
 html[data-theme="dark"] .shift-btn { background: #141c2e; }
 html[data-theme="dark"] .shift-btn { border: 1px solid #34425f; }
 html[data-theme="dark"] .shift-btn.volunteer { border-color: #1f5d58; }
+html[data-theme="dark"] body.app .shift-btn.volunteer:hover {
+  border-color: #2dd4bf;
+  background: #1f5d58;
+  color: #f0fdfa;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px #0006;
+}
+html[data-theme="dark"] body.app .sh-tag {
+  background: color-mix(in srgb, var(--c) 45%, #30394f);
+  color: #fff;
+}
 html[data-theme="dark"] #shift-dialog .dlg-input:focus { background: #141c2e; }
 /* ---- circle.css surfaces ---- */
 html[data-theme="dark"] .back-link { color: #dbe4f5; }
@@ -216,6 +240,32 @@ html[data-theme="dark"] body.app-v2 .home-brief { background: linear-gradient(11
 html[data-theme="dark"] body.app #circle-root .invite-row .code-chip,
 html[data-theme="dark"] body.app-v2 .home-brief-action { color: #0b1220; }
 
+/* Keep text readable when a control uses a dark surface instead of the light accent */
+html[data-theme="dark"] body.app .app-header .nav-item.active[aria-disabled] { color: #b3bfd4; }
+html[data-theme="dark"] body.app dialog .seg-tab[aria-selected="true"] { color: #0b1220; }
+html[data-theme="dark"] body.app .board-item .btn-solid { color: var(--ink); }
+html[data-theme="dark"] body.app dialog .seg-tab[aria-selected="true"]:hover {
+  background: #cbd6ec;
+  color: #0b1220;
+}
+html[data-theme="dark"] body.app dialog .seg-tab:hover:not([aria-selected="true"]) {
+  background: #222d44;
+  color: var(--ink);
+}
+html[data-theme="dark"] body.app-v2 .home-brief-action {
+  background: #e6ebf5;
+  color: #0b1220;
+}
+html[data-theme="dark"] body.app-v2 .home-brief .home-brief-action:hover {
+  background: #cbd6ec;
+  color: #0b1220;
+}
+html[data-theme="dark"] body.app #profile-actions #theme-toggle {
+  background: #222d44;
+  color: var(--ink);
+}
+html[data-theme="dark"] body.app #profile-actions #theme-toggle:hover { background: #2a3856; }
+
 /* Home rings */
 html[data-theme="dark"] body.app-v2 .home-ring-track { stroke: #26324a; }
 
@@ -234,8 +284,8 @@ html[data-theme="dark"] body.app .shift { border-color: color-mix(in srgb, var(-
 
 html[data-theme="dark"] .shift.open,
 html[data-theme="dark"] body.app .shift.open {
-  background: #2b2410;
-  border-color: #5a4a1a;
+  background: #30394f;
+  border-color: #b58b25;
 }
 
 /* Panels and cards share a rule with the hero, so the generator skipped them */
@@ -245,4 +295,10 @@ html[data-theme="dark"] body.app :is(.panel, .page-state, .cal-panel, .rx-card, 
 
 html[data-theme="dark"] body.app #circle-root :is(.circle-heading .hero-desc, .panel .widget-sub, .panel .empty, .board-text .muted) {
   color: #b3bfd4;
+}
+
+html[data-theme="dark"] label.l { color: #b3bfd4; }
+html[data-theme="dark"] .field input:focus {
+  background: #141c2e;
+  color: var(--ink);
 }

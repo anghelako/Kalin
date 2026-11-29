@@ -916,6 +916,11 @@ body.app {
   cursor: pointer;
   transition: background .15s, color .15s, box-shadow .15s;
 
+  &:hover:not([aria-selected="true"]) {
+    background: var(--field);
+    color: var(--ink);
+  }
+
   &[aria-selected="true"] {
     background: #fff;
     box-shadow: 0 1px 3px rgba(10, 15, 30, .12);
