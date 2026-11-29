@@ -1,0 +1,299 @@
+/* Retire entrance effects on content that can be rebuilt during the first load. */
+html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
+  &.kalin-enter :where(
+    .home-card, .home-brief, .home-attention-row, .home-shift-row, .home-circle-row,
+    .home-activity-row, .request-row, #circle-root *, .cal-panel, #pharm-root *,
+    .circle-card, .crc-card, .home-ring-arc
+  ),
+  & :is(#notif .dot, .duty-dot.on, .crc-duty-dot.on) { animation: none !important; }
+
+  html.kalin-hidden &::before { animation-play-state: paused; }
+
+  & :is(.circle-skel, .crc-skeleton)::after {
+    animation-duration: 320ms;
+    animation-iteration-count: 1;
+  }
+
+  @media (max-width: 680px), (prefers-reduced-motion: reduce) {
+    & :is(.home-card, .panel, .rx-card, .circle-card, .crc-card):hover,
+    & #circles.home-card:hover { transform: none !important; }
+  }
+
+  @media (hover: none) {
+    & :is(button, a) { -webkit-tap-highlight-color: transparent; }
+    & :is(button:enabled, a[href]):active { opacity: .85; }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+
+  :root {
+    --motion-vt-in: 240ms;
+    --motion-vt-out: 120ms;
+    --motion-vt-tab: 320ms;
+  }
+
+  @media (max-width: 680px) {
+    :root {
+      --motion-vt-in: 168ms;
+      --motion-vt-out: 84ms;
+      --motion-vt-tab: 224ms;
+    }
+  }
+
+  ::view-transition {
+    background-color: var(--app-bg, #f0f4f9);
+    pointer-events: none;
+  }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+    animation: none;
+  }
+  ::view-transition-old(*) { visibility: hidden; }
+  ::view-transition-old(root) {
+    visibility: visible;
+    animation: kalin-vt-out var(--motion-vt-out) ease-out both;
+  }
+  ::view-transition-new(root) {
+    animation: kalin-vt-in var(--motion-vt-in) cubic-bezier(.22, 1, .36, 1) both;
+  }
+  ::view-transition-group(kalin-tab-active) {
+    z-index: 1;
+    animation: revert;
+    animation-duration: var(--motion-vt-tab);
+    animation-timing-function: cubic-bezier(.22, 1, .36, 1);
+  }
+
+  html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
+    --ease-spring: var(--ease-out);
+    --ease-in-out: cubic-bezier(.45, 0, .55, 1);
+    --motion-factor: 1;
+    --motion-menu: calc(var(--dur-1) * var(--motion-factor));
+    --motion-menu-close: calc(100ms * var(--motion-factor));
+    --motion-dialog: calc(var(--dur-2) * var(--motion-factor));
+    --motion-message: calc(200ms * var(--motion-factor));
+    --dur-3: 320ms;
+
+    @supports (animation-timing-function: linear(0, 1.05, 1)) {
+      --ease-spring: linear(0, .51 20%, .88 40%, 1.05 66%, 1.015 84%, 1);
+    }
+
+    @media (max-width: 680px) {
+      --motion-factor: .7;
+      --glass-stagger: 0ms;
+      --dur-3: 224ms;
+    }
+
+    & .app-header > .brand-mark { view-transition-name: kalin-brand; }
+    & .app-header > .nav { view-transition-name: kalin-tabs; }
+    & .app-header > .app-account { view-transition-name: kalin-account; }
+    & > .side { view-transition-name: kalin-rail; }
+    & .app-header .nav > .nav-item.active[aria-current="page"] {
+      view-transition-name: kalin-tab-active;
+    }
+    @media (max-width: 680px) {
+      & .app-header > .nav { view-transition-name: kalin-bottombar; }
+      & > .side { view-transition-name: none; }
+    }
+
+    :is(html.kalin-vt, html:active-view-transition) & {
+      & .app-header > :is(.brand-mark, .nav, .app-account),
+      & > .side {
+        background-color: rgb(var(--glass-rgb));
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+      }
+
+      &.kalin-enter :is(.app-header > .brand-mark, .app-header > .nav, .app-header > .app-account, .side),
+      & .app-header .nav-item.active::after { animation: none !important; }
+    }
+
+    @supports (transition-behavior: allow-discrete) and (overlay: auto) {
+      & dialog {
+        opacity: 0;
+        transform: scale(.98);
+        transition: opacity var(--motion-menu), transform var(--motion-menu) var(--ease-out),
+          display var(--motion-menu) allow-discrete, overlay var(--motion-menu) allow-discrete;
+
+        &:not([open]), &:not([open])::backdrop { pointer-events: none; }
+
+        &[open] {
+          animation: none !important;
+          opacity: 1;
+          transform: none;
+          transition: opacity var(--motion-dialog), transform var(--motion-dialog) var(--ease-spring),
+            display var(--motion-dialog) allow-discrete, overlay var(--motion-dialog) allow-discrete;
+
+          @starting-style {
+            opacity: 0;
+            transform: translateY(8px) scale(.97);
+          }
+        }
+
+        &::backdrop {
+          opacity: 0;
+          transition: opacity var(--motion-message), display var(--motion-message) allow-discrete,
+            overlay var(--motion-message) allow-discrete;
+        }
+        &[open]::backdrop {
+          opacity: 1;
+          @starting-style { opacity: 0; }
+        }
+      }
+    }
+
+    & :is(#profile-actions, #notification-panel, .settings-menu, .home-filter-options) {
+      transform-origin: top right;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--motion-menu-close);
+      transition: opacity var(--motion-menu-close), display var(--motion-menu-close) allow-discrete,
+        overlay var(--motion-menu-close) allow-discrete;
+
+      &:is(:popover-open, :not([popover], [hidden])) {
+        opacity: 1;
+        pointer-events: auto;
+        transition: opacity var(--motion-menu), transform var(--motion-menu) var(--ease-spring);
+
+        @starting-style {
+          opacity: 0;
+          transform: translateY(6px);
+        }
+      }
+    }
+
+    & .view-panel {
+      transform: none;
+      transition: opacity var(--motion-menu-close), visibility 0s var(--motion-menu-close);
+
+      &.open {
+        transition: opacity var(--motion-menu);
+        animation: kalin-menu-rise var(--motion-menu) var(--ease-spring);
+      }
+    }
+
+    & :is(#cal-status, #phl-notice):not([hidden]) {
+      animation: kalin-message-in var(--motion-message) var(--ease-out);
+    }
+
+    & :is(.todo-filter, #stock-dialog .seg-tab) {
+      position: relative;
+      isolation: isolate;
+
+      &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        pointer-events: none;
+        background: var(--glass-tab-fill, var(--navy-900));
+        opacity: 0;
+        animation: none;
+      }
+    }
+    & #circle-root .todo-filter::after {
+      background: var(--motion-filter-fill, #fff);
+      transition: opacity var(--motion-menu) var(--ease-in-out);
+    }
+    & #circle-root .todo-filter[aria-pressed="true"],
+    & #stock-dialog .seg-tab[aria-selected="true"] {
+      background-color: transparent;
+      &::after { opacity: 1; }
+    }
+    /* Keep selected text readable while the navy fill fades in. */
+    & #stock-dialog .seg-tab[aria-selected="true"]::after {
+      animation: kalin-stock-fill var(--motion-menu) var(--ease-in-out);
+    }
+    html[data-theme="dark"] & { --motion-filter-fill: #141c2e; }
+
+    & :is(.btn-create, .btn-solid, .btn-ghost, .home-brief-action) {
+      transition: opacity var(--motion-menu);
+      &:disabled { opacity: .78; }
+    }
+
+    & .home-brief[aria-busy="true"] .home-brief-action {
+      position: relative;
+      &::after {
+        content: "";
+        position: absolute;
+        inset: calc(50% - 4px) 3px auto auto;
+        width: 8px;
+        height: 8px;
+        border: 1px solid currentColor;
+        border-inline-end-color: transparent;
+        border-radius: 50%;
+        animation: kalin-busy-spin 320ms linear infinite;
+      }
+    }
+
+    @media (hover: hover) {
+      & :is(.home-card, .panel, .rx-card, .circle-card:not(.home-circle-pending), .crc-card:not(.crc-skeleton)),
+      & #circles.home-card {
+        transition: transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+        &:hover { --shadow-2: 0 15px 42px rgb(8 18 36 / .10); }
+      }
+
+      & :is(button:enabled, .btn-ghost:not(.crc-open), .app-header .nav-item:not([aria-disabled])) {
+        transition: scale 240ms var(--ease-spring), opacity var(--motion-menu);
+        &:active {
+          transform: none;
+          scale: .97;
+          transition-duration: 80ms;
+          transition-timing-function: var(--ease-out);
+        }
+      }
+
+      & :is(.btn-create, .btn-solid):enabled:hover {
+        box-shadow: inset 0 1px 0 rgb(255 255 255 / .25);
+      }
+
+      & .side .circle-link:not([aria-disabled]):hover .swatch { transform: scale(1.06); }
+      & .app-header .nav-item:not(.active, [aria-disabled]):hover { color: var(--ink); }
+      & :is(.btn-create, .btn-solid):focus-visible::before {
+        content: "";
+        position: absolute;
+        inset: -3px;
+        border-radius: inherit;
+        pointer-events: none;
+        box-shadow: 0 0 0 4px var(--glass-focus);
+        animation: kalin-focus-in 120ms var(--ease-out);
+      }
+      & :is(.btn-create, .btn-solid):focus-visible { position: relative; }
+    }
+
+    @supports (top: anchor(top)) {
+      @media (hover: hover) and (min-width: 681px) {
+        & .side .circle-link.active { anchor-name: --kalin-active-circle; }
+        & .side:has(.circle-link.active)::after {
+          content: "";
+          position: absolute;
+          position-anchor: --kalin-active-circle;
+          inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+          border: 2px solid var(--app-focus);
+          border-radius: 50%;
+          opacity: 0;
+          pointer-events: none;
+        }
+        &.kalin-enter .side::after { animation: kalin-active-ring 320ms var(--ease-out); }
+      }
+    }
+
+    @media (hover: none) {
+      & :is(button:enabled, a[href]):active { transition: opacity 80ms var(--ease-out); }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition { display: none; }
+}
+
+@keyframes kalin-vt-out { to { opacity: 0; } }
+@keyframes kalin-vt-in { from { opacity: 0; transform: translateY(7px); } }
+@keyframes kalin-menu-rise { from { transform: translateY(6px); } }
+@keyframes kalin-message-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes kalin-busy-spin { to { transform: rotate(1turn); } }
+@keyframes kalin-focus-in { from { opacity: 0; } }
+@keyframes kalin-stock-fill { from { opacity: .85; } }
+@keyframes kalin-active-ring { 50% { opacity: .65; } }

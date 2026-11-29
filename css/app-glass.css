@@ -45,21 +45,8 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
     background-color: var(--app-bg);
   }
 
-  /* Keep the canvas behind heading text and feather it into the ambient layer. */
-  & .topbar > :is(.welcome-group, .top-title):has(.welcome) {
-    position: relative;
-    isolation: isolate;
-
-    &::before {
-      content: "";
-      position: absolute;
-      inset: -6px;
-      z-index: -1;
-      border-radius: 10px;
-      background: var(--app-bg);
-      box-shadow: 0 0 22px 14px var(--app-bg);
-      pointer-events: none;
-    }
+  & .topbar :is(.today-date, .today, #crc-summary, .phl-summary) {
+    color: var(--glass-heading-meta, #4a566e);
   }
 
   & .app-header > :is(.brand-mark, .nav, .app-account),
@@ -277,6 +264,7 @@ html[data-theme="dark"] body:is(.app-v2, .app.calendar-page, .app:where(:has(#ci
   --glass-focus: rgb(141 180 255 / .27);
   --glass-contrast-edge: #9aa7bd;
   --glass-menu-muted: #b3bfd4;
+  --glass-heading-meta: #b3bfd4;
   --glass-blue: rgb(86 131 208 / .22);
   --glass-lavender: rgb(122 111 171 / .17);
   --glass-mint: rgb(45 156 140 / .14);
