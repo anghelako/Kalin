@@ -32,7 +32,8 @@ REVOKE INSERT (slot) ON TABLE public.shifts FROM authenticated;
 GRANT INSERT (starts_at, ends_at) ON TABLE public.shifts TO authenticated;
 
 -- Shifts in one circle can't overlap, including a night shift running into the next day's shifts.
--- An identical shift is let through so the calendar's "skip shifts that already exist" insert keeps working.
+-- When creating, an identical shift is let through so the calendar's "skip shifts that already exist" insert
+-- keeps working. Editing a shift into another shift's exact time is rejected.
 CREATE OR REPLACE FUNCTION private.shift_overlap_guard()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER
@@ -51,11 +52,13 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM public.shifts s
     WHERE s.circle_id = NEW.circle_id
+      AND s.id <> NEW.id
       AND s.shift_date BETWEEN NEW.shift_date - 1 AND NEW.shift_date + 1
       AND (s.shift_date + s.starts_at) < new_end
       AND new_start < (s.shift_date + s.ends_at
         + CASE WHEN s.ends_at <= s.starts_at THEN interval '1 day' ELSE interval '0' END)
-      AND NOT (s.shift_date = NEW.shift_date AND s.starts_at = NEW.starts_at AND s.ends_at = NEW.ends_at)
+      AND (TG_OP = 'UPDATE'
+        OR NOT (s.shift_date = NEW.shift_date AND s.starts_at = NEW.starts_at AND s.ends_at = NEW.ends_at))
   ) THEN
     RAISE EXCEPTION 'shift_overlap';
   END IF;
@@ -67,7 +70,7 @@ REVOKE ALL ON FUNCTION private.shift_overlap_guard() FROM PUBLIC, anon, authenti
 
 DROP TRIGGER IF EXISTS shift_overlap_guard ON public.shifts;
 CREATE TRIGGER shift_overlap_guard
-  BEFORE INSERT ON public.shifts
+  BEFORE INSERT OR UPDATE OF shift_date, starts_at, ends_at ON public.shifts
   FOR EACH ROW EXECUTE FUNCTION private.shift_overlap_guard();
 
 -- Claim/release cutoff: changes are accepted until the shift's own start time.

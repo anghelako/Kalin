@@ -210,7 +210,7 @@ body.app.calendar-page { --app-space: clamp(12px, 1.65vw, 24px); }
   }
 }
 
-#shift-dialog .dlg-input {
+:is(#shift-dialog, #shift-edit-dialog, #shift-clear-dialog) .dlg-input {
   width: 100%;
   height: 44px;
   padding: 0 12px;
@@ -251,3 +251,91 @@ body.app.calendar-page { --app-space: clamp(12px, 1.65vw, 24px); }
 
 .shift-time-row .dlg-input { flex: 1 1 0; min-width: 0; margin: 0; }
 .shift-time-to { flex: none; color: var(--muted); font-size: 13px; }
+
+/* ---------- Edit and delete shifts (circle owners) ---------- */
+
+.sh-tools {
+  display: inline-flex;
+  margin-left: auto;
+}
+
+.sh-tools .sh-del { margin-left: 0; }
+
+.sh-edit {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+
+  & svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  &:hover {
+    background: var(--app-soft, #eef2f7);
+    color: var(--ink);
+  }
+}
+
+body.app .shift-top .sh-edit {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
+.btn-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--danger);
+  font: 600 14px var(--body);
+  cursor: pointer;
+
+  & svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  &:hover { background: rgba(180, 35, 24, .08); }
+  &[hidden] { display: none; }
+}
+
+.btn-danger-solid {
+  background: #b42318;
+  color: #fff;
+  border: 0;
+
+  &:hover:not(:disabled) { background: #912018; }
+  &:disabled { opacity: .5; cursor: not-allowed; }
+}
+
+.clear-summary {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--field);
+  font-size: 14px;
+  line-height: 1.45;
+}

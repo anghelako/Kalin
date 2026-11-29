@@ -84,7 +84,8 @@ function harness(stamp = '2026-11-22T23:00:00Z') {
           if (method === 'then') return resolve => {
             queries.push({ table, calls });
             const source = tables[table] ?? [];
-            resolve({ data: typeof source === 'function' ? source(calls) : source, error: null });
+            const data = typeof source === 'function' ? source(calls) : source;
+            resolve({ data, count: Array.isArray(data) ? data.length : null, error: null });
           };
           return (...args) => { calls.push([method, ...args]); return query; };
         }
@@ -504,4 +505,117 @@ test('Calendar rows follow the shift times that exist this week', async () => {
   const html = app.run('document.getElementById("week-grid").innerHTML');
   assert.ok(html === undefined || typeof html === 'string');
   assert.equal(app.element('week-grid').querySelectorAll('.wg-cell').length, 14, 'two time rows x seven days');
+});
+
+const settle = () => new Promise(resolve => setImmediate(resolve));
+const allCalls = app => app.queries.flatMap(({ table, calls }) => calls.map(call => [table, ...call]));
+
+test('Owners can edit a shift that has not started, and the calendar follows it to its new week', async () => {
+  const app = harness();
+  app.tables.circles = [circle];
+  app.tables.shifts = [
+    shift('upcoming', { ...EVENING }),
+    shift('started') // 7:00 AM, already started at the 7:00 AM test clock
+  ];
+  app.load('calendar');
+  await app.run('load()');
+
+  const editButtons = app.element('week-grid').querySelectorAll('.sh-edit');
+  assert.equal(editButtons.length, 1, 'only the shift that has not started can be edited');
+  assert.equal(editButtons[0].dataset.id, 'upcoming');
+  assert.equal(app.element('week-grid').querySelectorAll('.sh-del').length, 2, 'both can still be deleted');
+
+  app.run('openEditShift("started")');
+  assert.ok(!app.element('shift-edit-dialog').open, 'the edit dialog does not open');
+  assert.equal(app.element('cal-status').textContent, 'This shift has already started.');
+
+  app.run('openEditShift("upcoming")');
+  assert.equal(app.element('shift-edit-dialog').open, true);
+  assert.equal(app.element('shift-edit-date').value, date);
+  assert.equal(app.element('shift-edit-start').value + '-' + app.element('shift-edit-end').value, '15:00-22:00');
+
+  const submit = () => app.element('shift-edit-form').listeners.submit({ preventDefault() {} });
+  const error = () => app.element('shift-edit-error').textContent;
+
+  app.element('shift-edit-end').value = '15:00';
+  await submit();
+  assert.equal(error(), 'A shift can’t start and end at the same time.');
+
+  app.element('shift-edit-date').value = '2026-11-02';
+  app.element('shift-edit-end').value = '23:00';
+  await submit();
+  assert.equal(error(), 'Pick today or a later date.');
+
+  app.element('shift-edit-date').value = '2026-12-02';
+  app.element('shift-edit-start').value = '06:00';
+  app.element('shift-edit-end').value = '18:00';
+  app.queries.length = 0;
+  await submit();
+  assert.equal(error(), '');
+  const calls = allCalls(app).filter(([table]) => table === 'shifts');
+  assert.equal(JSON.stringify(calls.find(([, method]) => method === 'update').slice(2)),
+    JSON.stringify([{ shift_date: '2026-12-02', starts_at: '06:00', ends_at: '18:00' }]));
+  assert.ok(calls.some(call => call.join('|') === 'shifts|eq|id|upcoming'));
+  assert.ok(!app.element('shift-edit-dialog').open);
+  assert.equal(app.element('cal-status').textContent, 'Shift updated.');
+  assert.equal(app.run('ymd(state.weekStart)'), '2026-11-30', 'jumped to the week of December 2');
+});
+
+test('Owners can preview and delete many shifts at once', async () => {
+  const app = harness();
+  app.tables.circles = [circle];
+  // The mock ignores filters, so answer the way the database would for "taken" rows
+  const rows = [shift('a'), shift('b', { ...EVENING }), shift('c', { ...EVENING, assigned_to: user.id })];
+  app.tables.shifts = calls => (calls.some(([method]) => method === 'not') ? rows.filter(row => row.assigned_to) : rows);
+  app.load('calendar');
+  await app.run('load()');
+  assert.equal(app.element('clear-shifts').hidden, false);
+
+  app.queries.length = 0;
+  app.element('clear-shifts').listeners.click();
+  await settle();
+  assert.equal(app.element('shift-clear-dialog').open, true);
+  assert.match(app.element('clear-summary').textContent,
+    /permanently delete 3 shifts, 1 of them already taken by a member\. This can’t be undone\./);
+  assert.equal(app.element('clear-confirm').disabled, false);
+  assert.equal(app.element('clear-confirm').textContent, 'Delete 3 shifts');
+  let calls = allCalls(app).filter(([table]) => table === 'shifts');
+  assert.ok(calls.some(call => call.join('|') === 'shifts|eq|circle_id|' + circle.id));
+  assert.ok(calls.some(call => call.join('|') === 'shifts|gte|shift_date|' + date), 'upcoming is the default range');
+
+  // Only the week being viewed
+  app.queries.length = 0;
+  app.element('clear-scope').value = 'week';
+  await app.element('clear-scope').listeners.change();
+  calls = allCalls(app).filter(([table]) => table === 'shifts');
+  assert.ok(calls.some(call => call.join('|') === 'shifts|gte|shift_date|2026-11-23'));
+  assert.ok(calls.some(call => call.join('|') === 'shifts|lte|shift_date|2026-11-29'));
+
+  // Every shift, including past ones: no date filter at all
+  app.queries.length = 0;
+  app.element('clear-scope').value = 'all';
+  await app.element('clear-scope').listeners.change();
+  calls = allCalls(app).filter(([table]) => table === 'shifts');
+  assert.ok(!calls.some(([, method]) => method === 'gte' || method === 'lte'));
+
+  app.queries.length = 0;
+  await app.element('shift-clear-form').listeners.submit({ preventDefault() {} });
+  calls = allCalls(app).filter(([table]) => table === 'shifts');
+  const removal = calls.find(([, method]) => method === 'delete');
+  assert.equal(JSON.stringify(removal.slice(2)), JSON.stringify([{ count: 'exact' }]));
+  assert.ok(calls.some(call => call.join('|') === 'shifts|eq|circle_id|' + circle.id), 'only the chosen circle');
+  assert.ok(!app.element('shift-clear-dialog').open);
+  assert.equal(app.element('cal-status').textContent, '3 shifts deleted.');
+});
+
+test('The delete-shifts button stays disabled when there is nothing to delete', async () => {
+  const app = harness();
+  app.tables.circles = [circle];
+  app.tables.shifts = [];
+  app.load('calendar');
+  await app.run('load()');
+  app.element('clear-shifts').listeners.click();
+  await settle();
+  assert.equal(app.element('clear-summary').textContent, 'There are no shifts to delete here.');
+  assert.equal(app.element('clear-confirm').disabled, true);
 });

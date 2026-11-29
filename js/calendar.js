@@ -6,6 +6,7 @@
 
 /* Icons for the time-of-day label on each shift row */
 const SUN_ICON = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>';
+const PENCIL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>';
 const MOON_ICON = '<path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>';
 
 /* Circle colors */
@@ -282,13 +283,26 @@ function shiftCard(shift, now) {
   top.appendChild(el('span', 'sh-tag', shift.circle));
   if (shift.mine) top.appendChild(el('span', 'sh-you', 'YOU'));
   if (shift.canManage) {
+    const tools = el('span', 'sh-tools');
+    /* Like volunteering, editing is only possible until the shift starts */
+    if (!KalinTime.hasStarted(shift, now)) {
+      const edit = el('button', 'sh-edit');
+      edit.type = 'button';
+      edit.dataset.action = 'edit';
+      edit.dataset.id = shift.id;
+      edit.title = 'Edit shift';
+      edit.setAttribute('aria-label', 'Edit shift');
+      edit.innerHTML = PENCIL_ICON;
+      tools.appendChild(edit);
+    }
     const remove = el('button', 'sh-del', '×');
     remove.type = 'button';
     remove.dataset.action = 'delete';
     remove.dataset.id = shift.id;
     remove.title = 'Delete shift';
     remove.setAttribute('aria-label', 'Delete shift');
-    top.appendChild(remove);
+    tools.appendChild(remove);
+    top.appendChild(tools);
   }
 
   let person = shift.person || 'Member';
@@ -598,6 +612,7 @@ async function load() {
     state.colors.clear();
 
     $('create-shift').hidden = !state.circleList.some((circle) => circle.owned);
+    $('clear-shifts').hidden = $('create-shift').hidden;
 
     state.shifts = await loadShifts(
       weekDates(state.weekStart)
@@ -673,6 +688,11 @@ $('week-grid').addEventListener('click', (event) => {
 
   if (action === 'delete') {
     deleteShift(button.dataset.id);
+    return;
+  }
+
+  if (action === 'edit') {
+    openEditShift(button.dataset.id);
     return;
   }
 
@@ -918,6 +938,225 @@ shiftForm.addEventListener('submit', async (event) => {
 
   /* Jump to the week of the first new shift */
   state.weekStart = startOfWeek(parseYmd(dateValue));
+  await load();
+});
+
+/* =========================================================
+   EDIT ONE SHIFT (circle owners, until the shift starts)
+========================================================= */
+
+const shiftEditDialog = $('shift-edit-dialog');
+const shiftEditForm = $('shift-edit-form');
+let editingShiftId = null;
+
+function openEditShift(id) {
+  const shift = state.shifts.find((row) => row.id === id);
+  if (!shift || !shift.canManage) return;
+
+  if (KalinTime.hasStarted(shift)) {
+    calSetStatus(KalinRx.databaseMessage({ message: 'shift_started' }), true);
+    return;
+  }
+
+  editingShiftId = id;
+  $('shift-edit-error').textContent = '';
+  $('shift-edit-intro').textContent = shift.circle;
+  $('shift-edit-date').min = KalinTime.manilaToday();
+  $('shift-edit-date').value = shift.shift_date;
+  $('shift-edit-start').value = shift.starts_at.slice(0, 5);
+  $('shift-edit-end').value = shift.ends_at.slice(0, 5);
+  $('shift-edit-note').textContent = shift.person
+    ? (shift.mine ? 'You have' : shift.person + ' has') + ' this shift and keep' + (shift.mine ? '' : 's') + ' it at the new time.'
+    : 'This shift is open.';
+
+  shiftEditDialog.showModal();
+}
+
+$('shift-edit-close').addEventListener('click', () => shiftEditDialog.close());
+$('shift-edit-cancel').addEventListener('click', () => shiftEditDialog.close());
+shiftEditDialog.addEventListener('click', (event) => {
+  if (event.target === shiftEditDialog) shiftEditDialog.close();
+});
+
+shiftEditForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+
+  const error = $('shift-edit-error');
+  error.textContent = '';
+
+  const shift = state.shifts.find((row) => row.id === editingShiftId);
+  if (!shift || shiftBusy) return;
+
+  const date = $('shift-edit-date').value;
+  const start = $('shift-edit-start').value;
+  const end = $('shift-edit-end').value;
+
+  if (!date || !start || !end) {
+    error.textContent = 'Enter a date, a start time and an end time.';
+    return;
+  }
+  if (date < KalinTime.manilaToday()) {
+    error.textContent = 'Pick today or a later date.';
+    return;
+  }
+  if (start === end) {
+    error.textContent = 'A shift can’t start and end at the same time.';
+    return;
+  }
+
+  const save = $('shift-edit-save');
+  save.disabled = true;
+  shiftBusy = true;
+  const { data, error: dbError } = await client
+    .from('shifts')
+    .update({ shift_date: date, starts_at: start, ends_at: end })
+    .eq('id', shift.id)
+    .select('id');
+  shiftBusy = false;
+  save.disabled = false;
+
+  if (dbError) {
+    console.error('Could not edit shift:', dbError);
+    error.textContent = calFriendlyError(dbError, 'We could not save the shift. Please try again.');
+    return;
+  }
+  if (!data || !data.length) {
+    error.textContent = 'This shift can’t be edited. It may have been deleted.';
+    return;
+  }
+
+  shiftEditDialog.close();
+  calSetStatus('Shift updated.');
+
+  /* Jump to the week the shift is in now */
+  state.weekStart = startOfWeek(parseYmd(date));
+  await load();
+});
+
+/* =========================================================
+   DELETE MANY SHIFTS (circle owners)
+========================================================= */
+
+const clearDialog = $('shift-clear-dialog');
+const clearForm = $('shift-clear-form');
+let clearCount = 0;
+let clearToken = 0;
+
+/* Narrows a shifts query to the circle and range chosen in the dialog */
+function clearFilter(query) {
+  let result = query.eq('circle_id', $('clear-circle').value);
+  const scope = $('clear-scope').value;
+
+  if (scope === 'upcoming') result = result.gte('shift_date', KalinTime.manilaToday());
+  if (scope === 'week') {
+    const days = weekDates(state.weekStart);
+    result = result.gte('shift_date', ymd(days[0])).lte('shift_date', ymd(days[6]));
+  }
+  return result;
+}
+
+const shiftsText = (count) => count + (count === 1 ? ' shift' : ' shifts');
+
+/* Shows how many shifts the current choice would delete, so nothing is deleted blind */
+async function refreshClearSummary() {
+  const token = ++clearToken;
+  const summary = $('clear-summary');
+  const confirm = $('clear-confirm');
+
+  clearCount = 0;
+  confirm.disabled = true;
+  confirm.textContent = 'Delete shifts';
+  $('clear-error').textContent = '';
+
+  if (!$('clear-circle').value) {
+    summary.textContent = '';
+    return;
+  }
+  summary.textContent = 'Counting shifts…';
+
+  const counting = () => client.from('shifts').select('id', { count: 'exact', head: true });
+  const [all, taken] = await Promise.all([
+    clearFilter(counting()),
+    clearFilter(counting()).not('assigned_to', 'is', null)
+  ]);
+  if (token !== clearToken) return; /* a newer choice is already being counted */
+
+  if (all.error || taken.error) {
+    summary.textContent = '';
+    $('clear-error').textContent = calFriendlyError(all.error || taken.error, 'We could not count the shifts. Please try again.');
+    return;
+  }
+
+  clearCount = all.count || 0;
+  if (!clearCount) {
+    summary.textContent = 'There are no shifts to delete here.';
+    return;
+  }
+
+  const takenCount = taken.count || 0;
+  summary.textContent = 'This will permanently delete ' + shiftsText(clearCount) +
+    (takenCount ? ', ' + takenCount + ' of them already taken by a member' : '') +
+    '. This can’t be undone.';
+  confirm.disabled = false;
+  confirm.textContent = 'Delete ' + shiftsText(clearCount);
+}
+
+function openClearDialog() {
+  const owned = state.circleList.filter((circle) => circle.owned);
+  if (!owned.length) return;
+
+  const select = $('clear-circle');
+  select.replaceChildren();
+  owned.forEach((circle) => {
+    const option = document.createElement('option');
+    option.value = circle.id;
+    option.textContent = circle.name;
+    select.appendChild(option);
+  });
+
+  if (state.filter.startsWith('c:')) {
+    const viewed = owned.find((circle) => 'c:' + circle.name === state.filter);
+    if (viewed) select.value = viewed.id;
+  } else {
+    select.value = owned[0].id;
+  }
+  $('clear-scope').value = 'upcoming';
+
+  clearDialog.showModal();
+  refreshClearSummary();
+}
+
+$('clear-shifts').addEventListener('click', openClearDialog);
+$('shift-clear-close').addEventListener('click', () => clearDialog.close());
+$('shift-clear-cancel').addEventListener('click', () => clearDialog.close());
+clearDialog.addEventListener('click', (event) => {
+  if (event.target === clearDialog) clearDialog.close();
+});
+$('clear-circle').addEventListener('change', refreshClearSummary);
+$('clear-scope').addEventListener('change', refreshClearSummary);
+
+clearForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (shiftBusy || !clearCount) return;
+
+  const confirm = $('clear-confirm');
+  const error = $('clear-error');
+  error.textContent = '';
+  confirm.disabled = true;
+  shiftBusy = true;
+
+  const { error: dbError, count } = await clearFilter(client.from('shifts').delete({ count: 'exact' }));
+  shiftBusy = false;
+
+  if (dbError) {
+    console.error('Could not delete shifts:', dbError);
+    error.textContent = calFriendlyError(dbError, 'We could not delete the shifts. Please try again.');
+    confirm.disabled = false;
+    return;
+  }
+
+  clearDialog.close();
+  calSetStatus(count ? shiftsText(count) + ' deleted.' : 'No shifts were deleted.', !count);
   await load();
 });
 

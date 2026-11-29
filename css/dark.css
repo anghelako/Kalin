@@ -58,6 +58,8 @@ html[data-theme="dark"] #brief-dialog,
 html[data-theme="dark"] #note-dialog,
 html[data-theme="dark"] #todo-dialog,
 html[data-theme="dark"] #shift-dialog,
+html[data-theme="dark"] #shift-edit-dialog,
+html[data-theme="dark"] #shift-clear-dialog,
 html[data-theme="dark"] #med-dialog,
 html[data-theme="dark"] #item-dialog,
 html[data-theme="dark"] #stock-dialog,
@@ -163,7 +165,7 @@ html[data-theme="dark"] body.app .sh-tag {
   background: color-mix(in srgb, var(--c) 45%, #30394f);
   color: #fff;
 }
-html[data-theme="dark"] #shift-dialog .dlg-input:focus { background: #141c2e; }
+html[data-theme="dark"] :is(#shift-dialog, #shift-edit-dialog, #shift-clear-dialog) .dlg-input:focus { background: #141c2e; }
 /* ---- circle.css surfaces ---- */
 html[data-theme="dark"] .back-link { color: #dbe4f5; }
 html[data-theme="dark"] .back-link { background: #222d44; }
@@ -302,3 +304,10 @@ html[data-theme="dark"] .field input:focus {
   background: #141c2e;
   color: var(--ink);
 }
+
+/* Edit / delete shifts */
+html[data-theme="dark"] .sh-edit:hover { background: #26324a; }
+html[data-theme="dark"] .btn-clear { border-color: #5a2a2a; }
+html[data-theme="dark"] .btn-clear:hover { background: #3a1b1b; }
+html[data-theme="dark"] .btn-danger-solid { background: #d92d20; color: #fff; }
+html[data-theme="dark"] .btn-danger-solid:hover:not(:disabled) { background: #f04438; }

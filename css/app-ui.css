@@ -719,7 +719,7 @@ body.app .rx-card-actions { padding-top: 10px; }
 
 
 /* App dialogs */
-body.app :is(#circle-dialog, #edit-dialog, #brief-dialog, #note-dialog, #todo-dialog, #shift-dialog, #med-dialog, #item-dialog, #stock-dialog, #history-dialog) {
+body.app :is(#circle-dialog, #edit-dialog, #brief-dialog, #note-dialog, #todo-dialog, #shift-dialog, #shift-edit-dialog, #shift-clear-dialog, #med-dialog, #item-dialog, #stock-dialog, #history-dialog) {
   max-height: min(720px, calc(100dvh - 24px));
   border-radius: var(--app-radius);
   box-shadow: 0 16px 48px #08122435;
