@@ -260,8 +260,15 @@
       if (isOwner || task.created_by === userId) {
         const remove = button('Delete', 'btn-ghost small todo-delete');
         remove.setAttribute('aria-label', 'Delete ' + task.title);
-        remove.addEventListener('click', () => {
-          if (window.confirm('Delete “' + task.title + '”?')) changeTask(task, null, '.todo-delete');
+        remove.addEventListener('click', async () => {
+          const ok = await KalinConfirm.ask({
+            title: 'Delete “' + task.title + '”?',
+            message: (task.frequency || 'once') === 'once'
+              ? 'This can’t be undone.'
+              : 'It will stop repeating, and its history of ticked times is removed too. This can’t be undone.',
+            confirmLabel: 'Delete task'
+          });
+          if (ok) changeTask(task, null, '.todo-delete');
         });
         actions.appendChild(remove);
       }

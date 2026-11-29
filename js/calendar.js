@@ -185,7 +185,26 @@ async function setShift(id, take) {
 /* Owner only: remove a shift */
 async function deleteShift(id) {
   if (shiftBusy) return;
-  if (!window.confirm('Delete this shift? This cannot be undone.')) return;
+
+  /* Say which shift it is, and who would lose it, so the question isn't blind */
+  const target = state.shifts.find((row) => row.id === id);
+  const lines = [];
+  if (target) {
+    const day = new Date(target.shift_date + 'T00:00:00Z')
+      .toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+    lines.push(target.circle + ' · ' + day + ' · ' + KalinTime.shiftRange(target));
+    lines.push(target.person
+      ? (target.mine ? 'You have' : target.person + ' has') + ' this shift. It will be removed for them too.'
+      : 'No one has taken this shift yet.');
+  }
+  lines.push('This can’t be undone.');
+
+  const confirmed = await KalinConfirm.ask({
+    title: 'Delete this shift?',
+    message: lines.join('\n'),
+    confirmLabel: 'Delete shift'
+  });
+  if (!confirmed || shiftBusy) return;
 
   shiftBusy = true;
   const { data, error } = await client.from('shifts').delete().eq('id', id).select('id');

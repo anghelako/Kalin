@@ -72,6 +72,8 @@ function harness(stamp = '2026-11-22T23:00:00Z') {
   const elements = new Map();
   const rpcErrors = {};
   const timers = [];
+  const confirms = [];
+  let confirmAnswer = true;
   const element = id => {
     if (!elements.has(id)) elements.set(id, new Element('div'));
     return elements.get(id);
@@ -101,6 +103,10 @@ function harness(stamp = '2026-11-22T23:00:00Z') {
     Date: Clock, client, currentUser: user, URLSearchParams, circles: [circle], myRequests: [],
     circlesState: 'ready', isMissingTable: () => false, colorFor: () => '#2aa899',
     initialOf: name => name[0], el: (...args) => new Element(...args), CIRCLE_COLORS: [],
+    KalinConfirm: {
+      ask: async options => { confirms.push(options); return confirmAnswer; },
+      notice: async options => { confirms.push({ ...options, notice: true }); }
+    },
     setTimeout(callback, delay) { timers.push({ callback, delay }); },
     clearTimeout() {}, setInterval() {}, console: { error() {} },
     matchMedia: () => ({ matches: false, addEventListener() {} }),
@@ -121,7 +127,8 @@ function harness(stamp = '2026-11-22T23:00:00Z') {
   }
   load('kalin-time');
   load('pharmacy-core');
-  return { context, run, load, tables, queries, rpcs, rpcErrors, timers, element,
+  return { context, run, load, tables, queries, rpcs, rpcErrors, timers, element, confirms,
+    answerConfirm: value => { confirmAnswer = value; },
     setNow: stamp => { now = Date.parse(stamp); } };
 }
 
@@ -410,7 +417,7 @@ test('every app page loads the shared clock ahead of its app scripts', () => {
   for (const file of ['calendar', 'circle', 'circles', 'dashboard', 'login', 'pharmacies', 'pharmacy', 'reset-password']) {
     // theme.js sits in <head> on its own so the saved theme applies before first paint
     const scripts = [...read(file + '.html').matchAll(/<script src="js\/([^"]+)"/g)].map(([, name]) => name)
-      .filter(name => name !== 'theme.js');
+      .filter(name => !['theme.js', 'confirm.js'].includes(name));
     assert.deepEqual(scripts.slice(0, 2), ['supabase.js', 'kalin-time.js'], file);
   }
 });
@@ -618,4 +625,28 @@ test('The delete-shifts button stays disabled when there is nothing to delete', 
   await settle();
   assert.equal(app.element('clear-summary').textContent, 'There are no shifts to delete here.');
   assert.equal(app.element('clear-confirm').disabled, true);
+});
+
+test('Deleting a shift asks first, naming the shift and who has it', async () => {
+  const app = harness();
+  app.tables.circles = [circle];
+  app.tables.shifts = [shift('taken', { ...EVENING, assigned_to: user.id, assigned_name: 'Current Name' })];
+  app.load('calendar');
+  await app.run('load()');
+  const removals = () => app.queries.flatMap(({ calls }) => calls).filter(([method]) => method === 'delete');
+
+  app.answerConfirm(false);
+  app.queries.length = 0;
+  await app.run('deleteShift("taken")');
+  assert.equal(app.confirms.length, 1);
+  assert.equal(app.confirms[0].title, 'Delete this shift?');
+  assert.equal(app.confirms[0].confirmLabel, 'Delete shift');
+  assert.match(app.confirms[0].message, /Sample Circle · .* · 3:00 PM – 10:00 PM/);
+  assert.match(app.confirms[0].message, /You have this shift\. It will be removed for them too\./);
+  assert.match(app.confirms[0].message, /This can’t be undone\.$/);
+  assert.equal(removals().length, 0, 'saying no deletes nothing');
+
+  app.answerConfirm(true);
+  await app.run('deleteShift("taken")');
+  assert.equal(removals().length, 1, 'saying yes deletes it');
 });

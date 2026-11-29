@@ -258,10 +258,13 @@
   async function toggleActive(item) {
     const next = !item.is_active;
     if (!next) {
-      const ok = window.confirm(
-        'Deactivate ' + Rx.medicineName(item) + '? It will be hidden from new schedules and its existing schedules will pause. ' +
-        'All history is kept, and you can reactivate it any time.'
-      );
+      const ok = await KalinConfirm.ask({
+        title: 'Deactivate ' + Rx.medicineName(item) + '?',
+        message: 'It will be hidden from new schedules and its existing schedules will pause. ' +
+          'All history is kept, and you can reactivate it any time.',
+        confirmLabel: 'Deactivate',
+        tone: 'warning'
+      });
       if (!ok) return;
     }
 
@@ -273,7 +276,10 @@
 
     if (error || !data || !data.length) {
       console.error('Could not update medicine:', error);
-      window.alert(error ? Rx.friendly(error) : 'Only the circle owner can do that.');
+      await KalinConfirm.notice({
+        title: 'Couldn’t update the medicine',
+        message: error ? Rx.friendly(error) : 'Only the circle owner can do that.'
+      });
       return;
     }
     await loadItems(true);

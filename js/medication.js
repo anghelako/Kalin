@@ -141,9 +141,12 @@
   }
 
   async function stopSchedule(schedule, item) {
-    const ok = window.confirm(
-      'Stop giving ' + Rx.medicineName(item) + ' on this schedule? Past doses stay in the history.'
-    );
+    const ok = await KalinConfirm.ask({
+      title: 'Stop giving ' + Rx.medicineName(item) + '?',
+      message: 'This schedule will stop. Past doses stay in the history.',
+      confirmLabel: 'Stop schedule',
+      tone: 'warning'
+    });
     if (!ok) return;
 
     const { data, error } = await client

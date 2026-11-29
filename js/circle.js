@@ -247,9 +247,13 @@
   async function changeAiSetting() {
     if (!isOwner() || aiBusy || aiSettingBusy) return;
     const enabled = !thisCircle.ai_enabled;
-    if (enabled && !window.confirm(
-      'Allow this circle’s members to send reviewed, minimized care notes to Gemini for AI drafts? Enable only after getting consent for sharing.'
-    )) return;
+    if (enabled && !(await KalinConfirm.ask({
+      title: 'Turn on AI drafts?',
+      message: 'Members of this circle will be able to send reviewed, minimized care notes to Gemini to get AI drafts. ' +
+        'Only turn this on after getting consent for sharing.',
+      confirmLabel: 'Turn on AI drafts',
+      tone: 'warning'
+    }))) return;
 
     aiSettingBusy = true;
     setAiBusy(false);
@@ -967,9 +971,11 @@
 
   async function leaveCircle(settingsButton) {
     settingsButton.focus();
-    const ok = window.confirm(
-      'Leave “' + thisCircle.name + '’s care circle”? You’ll lose access, and all your claimed shifts in this circle will become vacant.'
-    );
+    const ok = await KalinConfirm.ask({
+      title: 'Leave “' + thisCircle.name + '’s care circle”?',
+      message: 'You’ll lose access, and all your claimed shifts in this circle will become vacant.',
+      confirmLabel: 'Leave circle'
+    });
     if (!ok) return;
 
     settingsButton.disabled = true;
@@ -988,7 +994,10 @@
       console.error('Could not leave circle:', error);
       settingsButton.disabled = false;
       settingsButton.focus();
-      window.alert(KalinRx.databaseMessage(error, 'Couldn’t confirm you left this circle. Refresh the page and try again.'));
+      await KalinConfirm.notice({
+        title: 'Couldn’t leave this circle',
+        message: KalinRx.databaseMessage(error, 'Couldn’t confirm you left this circle. Refresh the page and try again.')
+      });
       return;
     }
 
@@ -1003,9 +1012,11 @@
   }
 
   async function deleteCircle() {
-    const ok = window.confirm(
-      'Delete “' + thisCircle.name + '’s care circle”? This removes the circle for everyone and cannot be undone.'
-    );
+    const ok = await KalinConfirm.ask({
+      title: 'Delete “' + thisCircle.name + '’s care circle”?',
+      message: 'This removes the circle for everyone and can’t be undone.',
+      confirmLabel: 'Delete circle'
+    });
     if (!ok) return;
 
     const { data, error } = await client
@@ -1016,9 +1027,12 @@
 
     if (error || !data || !data.length) {
       console.error('Could not delete circle:', error);
-      window.alert(error
-        ? KalinRx.databaseMessage(error, 'Couldn’t delete this circle. Try again.')
-        : 'You don’t have permission to delete this circle.');
+      await KalinConfirm.notice({
+        title: 'Couldn’t delete this circle',
+        message: error
+          ? KalinRx.databaseMessage(error, 'Couldn’t delete this circle. Try again.')
+          : 'You don’t have permission to delete this circle.'
+      });
       return;
     }
     window.location.replace('dashboard.html');
