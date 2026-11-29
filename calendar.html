@@ -12,8 +12,10 @@
 <link rel="stylesheet" href="css/dashboard.css">
 <link rel="stylesheet" href="css/calendar.css">
 <link rel="stylesheet" href="css/app-ui.css">
+<link rel="stylesheet" href="css/dark.css">
+<script src="js/theme.js"></script>
 </head>
-<body class="app">
+<body class="app calendar-page">
 
 <header class="app-header">
   <a class="brand-mark" href="dashboard.html">
@@ -76,6 +78,11 @@
       <button type="button" class="btn-create" id="create-shift" hidden>
         <span>Create shift</span>
         <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+
+      <button type="button" class="btn-clear" id="clear-shifts" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5"/></svg>
+        <span>Delete shifts</span>
       </button>
 
       <button type="button" class="calendar-week-btn" id="this-week" aria-label="Go to this week" data-tooltip="This week">
@@ -225,12 +232,10 @@
       <label class="l" for="shift-date">Date</label>
       <input class="dlg-input" id="shift-date" type="date">
 
-      <label class="l" for="shift-slot">Shift</label>
-      <select class="dlg-input" id="shift-slot">
-        <option value="morning">Morning · 7:00 AM – 3:00 PM</option>
-        <option value="evening">Evening · 3:00 PM – 10:00 PM</option>
-        <option value="both">Both shifts</option>
-      </select>
+      <label class="l">Shift time</label>
+      <div class="shift-times" id="shift-times"></div>
+      <button type="button" class="btn-ghost small" id="shift-add-time">Add another shift time</button>
+      <p class="hint" id="shift-coverage" aria-live="polite"></p>
 
       <label class="l" for="shift-repeat">Repeat</label>
       <select class="dlg-input" id="shift-repeat">
@@ -250,6 +255,80 @@
     <div class="dlg-foot">
       <button type="button" class="btn-ghost" id="shift-cancel">Cancel</button>
       <button type="submit" class="btn-solid" id="shift-save">Create shift</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Edit one shift (circle owners) -->
+<dialog id="shift-edit-dialog" aria-labelledby="shift-edit-title">
+  <form id="shift-edit-form" novalidate>
+    <div class="dlg-head">
+      <div>
+        <span class="dlg-eyebrow">Edit</span>
+        <h3 id="shift-edit-title">Edit shift</h3>
+      </div>
+      <button type="button" class="dlg-close" id="shift-edit-close" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="dlg-body">
+      <p id="shift-edit-intro"></p>
+
+      <label class="l" for="shift-edit-date">Date</label>
+      <input class="dlg-input" id="shift-edit-date" type="date">
+
+      <label class="l" for="shift-edit-start">Shift time</label>
+      <div class="shift-time-row">
+        <input class="dlg-input" id="shift-edit-start" type="time" aria-label="Start time">
+        <span class="shift-time-to">to</span>
+        <input class="dlg-input" id="shift-edit-end" type="time" aria-label="End time">
+      </div>
+      <p class="hint" id="shift-edit-note"></p>
+
+      <p class="hint nomatch" id="shift-edit-error" role="alert"></p>
+    </div>
+
+    <div class="dlg-foot">
+      <button type="button" class="btn-ghost" id="shift-edit-cancel">Cancel</button>
+      <button type="submit" class="btn-solid" id="shift-edit-save">Save changes</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Delete many shifts at once (circle owners) -->
+<dialog id="shift-clear-dialog" aria-labelledby="shift-clear-title">
+  <form id="shift-clear-form" novalidate>
+    <div class="dlg-head">
+      <div>
+        <span class="dlg-eyebrow">Delete</span>
+        <h3 id="shift-clear-title">Delete shifts</h3>
+      </div>
+      <button type="button" class="dlg-close" id="shift-clear-close" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="dlg-body">
+      <p>Remove shifts in one go, for example to start over with new times.</p>
+
+      <label class="l" for="clear-circle">Circle</label>
+      <select class="dlg-input" id="clear-circle"></select>
+
+      <label class="l" for="clear-scope">Which shifts</label>
+      <select class="dlg-input" id="clear-scope">
+        <option value="upcoming">Everything from today onward</option>
+        <option value="week">Only the week I’m viewing</option>
+        <option value="all">Every shift, including past ones</option>
+      </select>
+
+      <p class="clear-summary" id="clear-summary" aria-live="polite"></p>
+      <p class="hint nomatch" id="clear-error" role="alert"></p>
+    </div>
+
+    <div class="dlg-foot">
+      <button type="button" class="btn-ghost" id="shift-clear-cancel">Cancel</button>
+      <button type="submit" class="btn-solid btn-danger-solid" id="clear-confirm" disabled>Delete shifts</button>
     </div>
   </form>
 </dialog>

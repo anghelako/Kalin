@@ -107,6 +107,37 @@ const KalinRx = (() => {
     return false;
   }
 
+  /* Tasks: is this task due on that day? A one-off task is due on its date; a repeating one follows
+     the same rules as a medication schedule (starts on due_date, optional end_date). */
+  function taskDueOn(task, iso) {
+    const frequency = task.frequency || 'once';
+    if (!task.due_date) return false;
+    if (frequency === 'once') return task.due_date === iso;
+    if (iso < task.due_date) return false;
+    if (task.end_date && iso > task.end_date) return false;
+    if (frequency === 'daily') return true;
+    if (frequency === 'weekly') return (task.days_of_week || []).includes(weekday(iso));
+    if (frequency === 'interval') {
+      return (dayNumber(iso) - dayNumber(task.due_date)) % task.interval_days === 0;
+    }
+    return false;
+  }
+
+  /* Repeating tasks are ticked off per time of day (rows in circle_task_completions); a one-off task
+     uses is_done. doneKeys is a Set of taskSlotKey() values for the day being looked at. */
+  const taskSlotKey = (taskId, iso, time) => taskId + '|' + iso + '|' + time.slice(0, 5);
+
+  function taskSlots(task) {
+    if ((task.frequency || 'once') === 'once') return [];
+    return task.times?.length ? task.times.map(time => time.slice(0, 5)) : ['00:00'];
+  }
+
+  function taskProgress(task, iso, doneKeys) {
+    if ((task.frequency || 'once') === 'once') return { done: task.is_done ? 1 : 0, total: 1 };
+    const slots = taskSlots(task);
+    return { done: slots.filter(time => doneKeys.has(taskSlotKey(task.id, iso, time))).length, total: slots.length };
+  }
+
   function frequencyText(schedule) {
     if (schedule.frequency === 'daily') return 'Every day';
     if (schedule.frequency === 'weekly') {
@@ -166,6 +197,7 @@ const KalinRx = (() => {
     ['not_a_member', 'You’re no longer a member of this circle. Refresh the circle or return to Home.'],
     ['shift_taken', 'This shift is no longer available to change.'],
     ['shift_in_past', 'Pick today or a later date.'],
+    ['shift_overlap', 'That overlaps another shift in this circle. Pick a different time.'],
     ['schedule_inactive', 'This medication schedule has been stopped.'],
     ['item_inactive', 'This medicine is inactive or unavailable.'],
     ['invalid_dose_slot', 'This time is no longer part of the schedule.'],
@@ -216,7 +248,7 @@ const KalinRx = (() => {
     FORMS, UNITS, DAY_NAMES, UNDO_MINUTES, SETUP_MESSAGE,
     number, unitWord, quantity, medicineName, formLabel,
     todayISO, dayNumber, weekday, formatDay, formatTime, formatStamp, formatClock,
-    minutesOf, sameTime, dueOn, frequencyText,
+    minutesOf, sameTime, dueOn, taskDueOn, taskSlotKey, taskSlots, taskProgress, frequencyText,
     stockState, expiryState, chip, statusChips,
     isMissing, friendly, databaseMessage, possessive
   };
