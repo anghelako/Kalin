@@ -212,12 +212,13 @@ body.app #profile-actions #theme-toggle {
 }
 
 body.app .side {
+  --app-rail-height: clamp(124px, 60dvh, 360px);
   position: sticky;
-  top: var(--app-space);
+  top: max(var(--app-space), calc((100dvh - var(--app-rail-height)) / 2));
   align-items: center;
   gap: 24px;
   width: 100%;
-  min-height: min(360px, 60dvh);
+  height: var(--app-rail-height);
   margin: 0;
   padding: 10px 4px;
   color: var(--navy-900);
@@ -238,7 +239,8 @@ body.app .side .circle-list {
   display: grid;
   justify-items: center;
   gap: 7px;
-  max-height: min(270px, 44dvh);
+  /* Leave room for the Create circle button, the group gap, and rail padding. */
+  max-height: min(270px, 44dvh, calc(var(--app-rail-height) - 71px));
   padding: 5px 0;
   scrollbar-width: thin;
   scrollbar-color: #bac6d7 transparent;
@@ -729,7 +731,7 @@ body.app :is(#circle-dialog, #edit-dialog, #brief-dialog, #note-dialog, #todo-di
 body.app dialog .dlg-head { padding: 18px var(--app-padding); background: var(--navy-900); }
 body.app dialog .dlg-head::after { content: none; }
 body.app dialog .dlg-head h3 { font: 800 24px/1.15 var(--display); }
-body.app dialog .dlg-eyebrow { color: #dbe6f7; letter-spacing: .09em; }
+body.app dialog .dlg-head .dlg-eyebrow { display: none; }
 body.app dialog .dlg-body { min-height: 0; padding: 18px var(--app-padding); }
 body.app dialog .dlg-foot { flex-wrap: wrap; padding: 12px var(--app-padding) 16px; }
 body.app dialog .dlg-close { width: 44px; height: 44px; border-radius: 50%; }
