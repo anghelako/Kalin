@@ -516,7 +516,8 @@ body.app {
 #med-dialog,
 #item-dialog,
 #stock-dialog,
-#history-dialog {
+#history-dialog,
+#activity-dialog {
   width: min(460px, calc(100% - 32px));
   max-height: min(640px, calc(100dvh - 48px));
   margin: auto;
@@ -551,7 +552,8 @@ body.app {
 #med-form,
 #item-form,
 #stock-form,
-#history-form {
+#history-form,
+#activity-form {
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -581,7 +583,8 @@ body.app {
 #med-dialog .dlg-foot,
 #item-dialog .dlg-foot,
 #stock-dialog .dlg-foot,
-#history-dialog .dlg-foot {
+#history-dialog .dlg-foot,
+#activity-dialog .dlg-foot {
   gap: 10px;
 }
 

@@ -25,11 +25,18 @@
   }
 
   function showLoading() {
-    const box = el('div', 'page-state');
-    box.setAttribute('role', 'status');
-    box.setAttribute('aria-live', 'polite');
-    box.append(el('h2', '', 'Opening circle…'), el('p', '', 'Loading circle details.'));
-    root.replaceChildren(box);
+    const page = el('div', 'circle-layout');
+    page.setAttribute('role', 'status');
+    page.setAttribute('aria-label', 'Loading circle');
+    const title = el('div', 'kalin-skel kalin-skel-line mid');
+    title.style.height = '34px';
+    const hero = el('div', 'kalin-skel kalin-skel-hero');
+    const grid = el('div', 'circle-slots');
+    for (const slot of ['slot-meds', 'slot-todo', 'slot-board', 'slot-ai']) {
+      grid.appendChild(el('div', 'kalin-skel kalin-skel-card slot ' + slot));
+    }
+    page.append(title, hero, grid);
+    root.replaceChildren(page);
     root.setAttribute('aria-busy', 'true');
   }
 
@@ -73,6 +80,9 @@
   const ICON_GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3h0a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5h0a1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8v0a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>';
   const ICON_TRASH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6M10 11v6M14 11v6"/></svg>';
   const ICON_LEAVE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3m9-8h7a2 2 0 012 2v12a2 2 0 01-2 2h-7"/></svg>';
+  const ICON_EDIT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>';
+  const ICON_MAXIMIZE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
+  const ICON_MINIMIZE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7"/></svg>';
 
   function settingsMenu(owner) {
     const wrap = el('div', 'settings');
@@ -89,6 +99,17 @@
     menu.hidden = true;
 
     if (owner) {
+      const editBtn = el('button', 'settings-item');
+      editBtn.type = 'button';
+      editBtn.setAttribute('role', 'menuitem');
+      editBtn.innerHTML = ICON_EDIT;
+      editBtn.appendChild(el('span', '', 'Edit details'));
+      editBtn.addEventListener('click', () => {
+        setOpen(false);
+        openEdit();
+      });
+      menu.appendChild(editBtn);
+
       aiSettingBtn = el('button', 'settings-item');
       aiSettingBtn.type = 'button';
       aiSettingBtn.setAttribute('role', 'menuitem');
@@ -203,7 +224,10 @@
     clearTimeout(aiStatusTimer);
     aiStatusEl.textContent = text;
     aiStatusEl.classList.toggle('is-error', !!isError);
-    if (text && !isError) aiStatusTimer = setTimeout(() => { aiStatusEl.textContent = ''; }, 3500);
+    if (text && !isError) {
+      window.KalinToast?.show(text);
+      aiStatusTimer = setTimeout(() => { aiStatusEl.textContent = ''; }, 3500);
+    }
   }
 
   // Turns an Edge Function failure into a message that is safe to show
@@ -276,6 +300,40 @@
     }
   }
 
+  function formatAiBody(text) {
+    const wrap = el('div', 'ai-body-block');
+    let list = null;
+    const flushList = () => {
+      if (list) {
+        wrap.appendChild(list);
+        list = null;
+      }
+    };
+    const stripStars = s => s.replace(/\*\*([^*]+)\*\*/g, '$1');
+    for (const raw of String(text || '').split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line) {
+        flushList();
+        continue;
+      }
+      const bullet = line.match(/^[-*•]\s+(.*)$/);
+      if (bullet) {
+        if (!list) list = el('ul', 'ai-body-list');
+        list.appendChild(el('li', '', stripStars(bullet[1])));
+        continue;
+      }
+      flushList();
+      const heading = line.match(/^(?:#{1,3}\s+(.+)|\*\*([^*]+)\*\*:?)$/);
+      if (heading) {
+        wrap.appendChild(el('h3', 'ai-body-heading', (heading[1] || heading[2]).trim()));
+      } else {
+        wrap.appendChild(el('p', '', stripStars(line)));
+      }
+    }
+    flushList();
+    return wrap;
+  }
+
   function renderAiList() {
     if (!aiListEl) return;
     aiListEl.replaceChildren();
@@ -303,10 +361,10 @@
       );
       item.appendChild(meta);
       if (entry.verified_generation) {
-        item.append(el('p', 'hint', 'AI-generated draft. Not medical advice.'), el('div', 'ai-body', entry.body));
+        item.append(el('p', 'hint', 'AI-generated draft. Not medical advice.'), formatAiBody(entry.body));
       } else {
         const history = document.createElement('details');
-        history.append(el('summary', '', 'Unverified historical draft. Not medical advice.'), el('div', 'ai-body', entry.body));
+        history.append(el('summary', '', 'Unverified historical draft. Not medical advice.'), formatAiBody(entry.body));
         item.appendChild(history);
       }
       list.appendChild(item);
@@ -546,6 +604,7 @@
   let dutyProgress = null;
   let dutyHours = null;
   let dutyOpenShifts = null;
+  let boardSection = null;
   let boardListEl = null;
   let boardStatusEl = null;
   let boardTimer = null;
@@ -604,7 +663,10 @@
     clearTimeout(boardTimer);
     boardStatusEl.textContent = text || '';
     boardStatusEl.classList.toggle('is-error', !!isError);
-    if (text && !isError) boardTimer = setTimeout(() => { boardStatusEl.textContent = ''; }, 3500);
+    if (text && !isError) {
+      window.KalinToast?.show(text);
+      boardTimer = setTimeout(() => { boardStatusEl.textContent = ''; }, 3500);
+    }
   }
 
   function boardDayLabel(value) {
@@ -673,8 +735,10 @@
       return;
     }
 
+    const expanded = !!(boardSection && maximizedSlot === boardSection);
+    const visible = expanded ? rows : rows.slice(0, BOARD_PREVIEW_LIMIT);
     const list = el('ul', 'board-list');
-    rows.slice(0, BOARD_PREVIEW_LIMIT).forEach(row => {
+    visible.forEach(row => {
       const item = el('li', 'board-item');
 
       const text = el('div', 'board-text');
@@ -693,7 +757,7 @@
     });
     updateBoardButtons(disabled);
     boardListEl.appendChild(list);
-    const remaining = rows.length - BOARD_PREVIEW_LIMIT;
+    const remaining = rows.length - visible.length;
     if (remaining > 0) {
       const more = el('a', 'board-more', '+' + remaining + ' more in Calendar');
       more.href = 'calendar.html';
@@ -734,13 +798,16 @@
 
   function boardCard() {
     const { section, head } = card('Open shifts', 'Next two weeks');
+    boardSection = section;
     section.classList.add('slot', 'slot-board');
     section.id = 'open-shifts';
     section.tabIndex = -1;
 
+    const actions = el('div', 'panel-actions');
     const calendarLink = el('a', 'btn-ghost small link-btn', 'Calendar');
     calendarLink.href = 'calendar.html';
-    head.appendChild(calendarLink);
+    actions.appendChild(calendarLink);
+    head.appendChild(actions);
 
     boardStatusEl = el('p', 'ai-status');
     boardStatusEl.setAttribute('role', 'status');
@@ -750,6 +817,72 @@
     renderBoard(boardRows, false);
     return section;
   }
+
+  /* ---------- Maximize / restore a circle card ---------- */
+
+  let activeGrid = null;
+  let maximizedSlot = null;
+  let maximizedBtn = null;
+
+  function syncMaximizeButton(button, expanded) {
+    const title = button.dataset.slotTitle || 'section';
+    button.setAttribute('aria-pressed', String(expanded));
+    button.setAttribute('aria-label', (expanded ? 'Restore ' : 'Maximize ') + title);
+    button.title = expanded ? 'Restore' : 'Maximize';
+    button.innerHTML = expanded ? ICON_MINIMIZE : ICON_MAXIMIZE;
+  }
+
+  function setMaximized(section, button) {
+    if (!activeGrid) return;
+    const next = section && maximizedSlot !== section ? section : null;
+    const prev = maximizedSlot;
+    maximizedSlot = next;
+    maximizedBtn = next ? button : null;
+
+    activeGrid.classList.toggle('has-maximized', !!next);
+    Array.from(activeGrid.children).forEach(slot => {
+      const isMax = slot === next;
+      slot.classList.toggle('is-maximized', isMax);
+      slot.hidden = !!(next && !isMax);
+      const toggle = slot.querySelector('.slot-maximize-btn');
+      if (toggle) syncMaximizeButton(toggle, isMax);
+    });
+
+    if (boardSection && (prev === boardSection || next === boardSection) && boardState === 'ready') {
+      renderBoard(boardRows, boardBusy);
+    }
+    if (next && typeof next.scrollIntoView === 'function') {
+      next.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function attachMaximize(section) {
+    const head = section.querySelector('.panel-head');
+    if (!head) return;
+    const title = head.querySelector('h2')?.textContent?.trim() || 'section';
+    let actions = head.querySelector('.panel-actions') ||
+      head.querySelector('.rx-head-actions') ||
+      head.querySelector('.todo-head-actions');
+    if (!actions) {
+      actions = el('div', 'panel-actions');
+      head.appendChild(actions);
+    }
+
+    const button = el('button', 'btn-ghost small slot-maximize-btn');
+    button.type = 'button';
+    button.dataset.slotTitle = title;
+    syncMaximizeButton(button, false);
+    button.addEventListener('click', () => setMaximized(section, button));
+    actions.appendChild(button);
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && maximizedSlot && !document.querySelector('dialog[open]')) {
+      const button = maximizedBtn;
+      setMaximized(null);
+      if (button) button.focus();
+    }
+  });
 
   /* ---------- Placeholder sections (not connected yet) ---------- */
 
@@ -768,14 +901,22 @@
 
   function circleGrid() {
     const grid = el('div', 'circle-slots');
+    activeGrid = grid;
+    maximizedSlot = null;
+    maximizedBtn = null;
+
     const todo = card('To do');
     window.KalinTodo.mount(todo, thisCircle, currentUser.id);
-    grid.append(
-      todo.section,
-      aiLogCard(),
+    const cards = [
       medicationSlot(),
-      boardCard()
-    );
+      todo.section,
+      boardCard(),
+      aiLogCard()
+    ];
+    cards.forEach(section => {
+      attachMaximize(section);
+      grid.appendChild(section);
+    });
     return grid;
   }
 
@@ -826,6 +967,9 @@
     dutyHours.hidden = true;
     dutyOpenShifts = el('a', 'hero-open-shifts', 'See open shifts');
     dutyOpenShifts.href = '#open-shifts';
+    dutyOpenShifts.addEventListener('click', () => {
+      if (maximizedSlot && maximizedSlot !== boardSection) setMaximized(null);
+    });
     shift.append(duty, dutyProgress, dutyHours, dutyOpenShifts);
 
     const actions = el('div', 'hero-actions');

@@ -78,6 +78,7 @@ function calSetStatus(text, isError) {
   box.classList.toggle('is-error', !!isError);
 
   if (text && !isError) {
+    window.KalinToast?.show(text);
     calStatusTimer = setTimeout(() => { box.hidden = true; box.textContent = ''; }, 4000);
   }
 }

@@ -162,6 +162,7 @@
     function setStatus(message, isError = false) {
       status.textContent = message;
       status.classList.toggle('is-error', isError);
+      if (message && !isError) window.KalinToast?.show(message);
     }
 
     function render() {

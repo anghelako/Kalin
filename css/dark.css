@@ -12,7 +12,7 @@ html[data-theme="dark"] {
   color-scheme: dark;
   --ink: #e6ebf5;
   --muted: #9aa7bd;
-  --line: #2a3650;
+  --line: rgb(141 180 255 / .11);
   --field: #1a2438;
   --teal: #2dd4bf;
   --danger: #f97066;
@@ -22,13 +22,15 @@ html[data-theme="dark"] {
   --navy-800: #cbd6ec;
   --app-bg: #0b1120;
   --app-soft: #1d2840;
-  --home-divider: #243049;
+  --home-divider: rgb(141 180 255 / .09);
   --app-focus: #8db4ff;
 }
 
-html[data-theme="dark"] body.app {
+html[data-theme="dark"] body.app,
+html[data-theme="dark"] body.app-v2 {
   --app-bg: #0b1120;
   --app-soft: #1d2840;
+  --home-divider: rgb(141 180 255 / .09);
   --app-focus: #8db4ff;
 }
 
@@ -63,7 +65,8 @@ html[data-theme="dark"] #shift-clear-dialog,
 html[data-theme="dark"] #med-dialog,
 html[data-theme="dark"] #item-dialog,
 html[data-theme="dark"] #stock-dialog,
-html[data-theme="dark"] #history-dialog { background: #141c2e; }
+html[data-theme="dark"] #history-dialog,
+html[data-theme="dark"] #activity-dialog { background: #141c2e; }
 html[data-theme="dark"] .btn-ghost {
   border-color: #34425f;
   background: #222d44;
@@ -78,6 +81,19 @@ html[data-theme="dark"] .seg-tab { color: #b3bfd4; }
 html[data-theme="dark"] .seg-tab[aria-selected="true"] { background: #141c2e; }
 html[data-theme="dark"] .color-label { color: #b3bfd4; }
 /* ---- app-ui.css surfaces ---- */
+html[data-theme="dark"] body.app .app-header {
+  border-bottom: 0;
+  background: transparent;
+}
+html[data-theme="dark"] body.app .app-header::before {
+  background: linear-gradient(
+    to bottom,
+    rgb(11 17 32 / .48) 0%,
+    rgb(11 17 32 / .22) 45%,
+    rgb(11 17 32 / .06) 76%,
+    transparent 100%
+  );
+}
 html[data-theme="dark"] body.app .app-header > :is(.brand-mark, .nav, .app-account),
 html[data-theme="dark"] body.app .side { background: #141c2e; }
 html[data-theme="dark"] body.app .app-header .nav-item.active[aria-disabled] { color: #b3bfd4; }
@@ -299,6 +315,10 @@ html[data-theme="dark"] body.app #circle-root :is(.circle-heading .hero-desc, .p
   color: #b3bfd4;
 }
 
+html[data-theme="dark"] body.app #circle-root .circle-slots > .slot:not(.is-maximized) :is(.rx-doses, .ai-list) {
+  scrollbar-color: #34425f transparent;
+}
+
 html[data-theme="dark"] label.l { color: #b3bfd4; }
 html[data-theme="dark"] .field input:focus {
   background: #141c2e;
@@ -322,4 +342,58 @@ html[data-theme="dark"] body.app-v2 .home-dot-pending { border-color: #5b6b87; }
 html[data-theme="dark"] .join-sent .state-icon {
   background: #0f3a36;
   box-shadow: 0 0 0 8px rgba(45, 212, 191, .12);
+}
+
+/* Toast, skeletons, and pharmacy search */
+html[data-theme="dark"] .kalin-toast {
+  background: #e6ebf5;
+  color: #0b1220;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .42);
+}
+
+html[data-theme="dark"] .kalin-skel {
+  background: #1e2940;
+}
+
+html[data-theme="dark"] body.app .rx-search {
+  border-color: #34425f;
+  background: #1a2438;
+  color: var(--ink);
+}
+
+/* Auth pages (login.html, reset-password.html) */
+html[data-theme="dark"] body:not(.app) {
+  background: #0b1120;
+  color: var(--ink);
+}
+
+html[data-theme="dark"] body:not(.app) .panel {
+  background: #0b1120;
+  color: var(--ink);
+}
+
+html[data-theme="dark"] body:not(.app) .field {
+  border-color: #34425f;
+  background: #1a2438;
+}
+
+html[data-theme="dark"] body:not(.app) .field input {
+  color: var(--ink);
+}
+
+html[data-theme="dark"] body:not(.app) .btn,
+html[data-theme="dark"] body:not(.app) .submit {
+  background: #e6ebf5;
+  color: #0b1220;
+}
+
+html[data-theme="dark"] body:not(.app) .btn:hover,
+html[data-theme="dark"] body:not(.app) .submit:hover {
+  background: #cbd6ec;
+}
+
+html[data-theme="dark"] body:not(.app) .reset-box,
+html[data-theme="dark"] body:not(.app) .confirm-box {
+  border-color: #2a3650;
+  background: #141c2e;
 }

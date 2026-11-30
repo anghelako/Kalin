@@ -27,6 +27,7 @@
     if (!statusEl) return;
     statusEl.textContent = text;
     statusEl.className = 'rx-status' + (isError ? ' is-error' : '');
+    if (text && !isError) window.KalinToast?.show(text);
   }
 
   function itemOf(id) {

@@ -689,3 +689,46 @@ test('The join dialog drops its Create / Join tabs once the request is sent', ()
   app.run("joinSent = false; syncCircleFooter();");
   assert.equal(tabs.hidden, false, 'tabs come back for the next time the dialog opens');
 });
+
+test('Circle cards can be maximized and restored, and Open shifts expands beyond the preview limit', async () => {
+  const app = harness();
+  app.tables.shifts = [
+    shift('s1', { shift_date: '2026-11-24' }),
+    shift('s2', { shift_date: '2026-11-25' }),
+    shift('s3', { shift_date: '2026-11-26' }),
+    shift('s4', { shift_date: '2026-11-27' })
+  ];
+  app.context.window.KalinTodo = { mount() {} };
+  app.load('circle', `
+    window.circleMax = {
+      start(c) {
+        thisCircle = c;
+        return circleGrid();
+      },
+      loadBoard
+    };`);
+  const grid = app.context.window.circleMax.start(circle);
+  await app.context.window.circleMax.loadBoard();
+
+  const slots = grid.children;
+  assert.equal(slots.length, 4);
+  const buttons = slots.map(slot => slot.querySelector('.slot-maximize-btn'));
+  assert.ok(buttons.every(Boolean), 'every circle card has a maximize button');
+
+  const boardSlot = slots.find(slot => slot.id === 'open-shifts');
+  const boardBtn = boardSlot.querySelector('.slot-maximize-btn');
+  assert.equal(boardSlot.querySelectorAll('.board-item').length, 3, 'preview shows 3 shifts');
+  assert.ok(boardSlot.querySelector('.board-more'), 'preview shows overflow link');
+
+  boardBtn.listeners.click();
+  assert.equal(boardBtn.attributes['aria-pressed'], 'true');
+  assert.equal(boardSlot.hidden, false);
+  assert.ok(slots.filter(slot => slot !== boardSlot).every(slot => slot.hidden), 'other cards hide while maximized');
+  assert.equal(boardSlot.querySelectorAll('.board-item').length, 4, 'maximized board shows all open shifts');
+  assert.equal(boardSlot.querySelector('.board-more'), undefined);
+
+  boardBtn.listeners.click();
+  assert.equal(boardBtn.attributes['aria-pressed'], 'false');
+  assert.ok(slots.every(slot => !slot.hidden), 'all cards return on restore');
+  assert.equal(boardSlot.querySelectorAll('.board-item').length, 3, 'restored board returns to 3-shift preview');
+});
