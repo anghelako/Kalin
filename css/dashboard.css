@@ -1043,25 +1043,56 @@ body.app {
 }
 
 .join-sent {
-  padding: 10px 0 18px;
+  display: grid;
+  justify-items: center;
+  padding: 22px 12px 26px;
   text-align: center;
 
   & .state-icon {
-    margin-bottom: 12px;
+    width: 64px;
+    height: 64px;
+    margin: 0 0 20px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 8px rgba(168, 240, 220, .18);
+
+    & svg {
+      width: 30px;
+      height: 30px;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  }
+
+  &:not([hidden]) .state-icon {
+    animation: join-sent-pop .5s cubic-bezier(.22, 1, .36, 1) both;
   }
 }
 
-.sent-title {
+/* .dlg-body p sets its own margins, so these need the extra class to win */
+.dlg-body .sent-title {
+  margin: 0;
   color: var(--ink);
-  font: 700 17px/1.3 var(--display);
+  font: 800 22px/1.25 var(--display);
+  letter-spacing: -.015em;
 }
 
-.sent-text {
-  max-width: 340px;
-  margin: 6px auto 0;
+.dlg-body .sent-text {
+  max-width: 31ch;
+  margin: 10px auto 0;
   color: var(--muted);
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 14.5px;
+  line-height: 1.6;
+  text-wrap: balance;
+}
+
+@keyframes join-sent-pop {
+  from { opacity: 0; transform: scale(.7); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .join-sent:not([hidden]) .state-icon { animation: none; }
 }
 
 @media (max-width: 560px) {

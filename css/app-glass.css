@@ -41,7 +41,7 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
     animation: kalin-glass-drift 52s ease-in-out infinite alternate;
   }
 
-  & :is(.circle-heading, .app-error, .phl-notice) {
+  & :is(.app-error, .phl-notice) {
     background-color: var(--app-bg);
   }
 
@@ -52,7 +52,7 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
   & .app-header > :is(.brand-mark, .nav, .app-account),
   & :is(
     .side, .home-card, .panel, .page-state, .cal-panel, .rx-card,
-    .rx-stat:not(.rx-stat-low, .rx-stat-out, .rx-stat-soon),
+    .rx-stat,
     .crc-card:not(.crc-skeleton), .circle-card:not(.home-circle-pending), .circle-state
   ),
   & #circles.home-card {

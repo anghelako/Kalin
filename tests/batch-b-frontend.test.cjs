@@ -115,6 +115,8 @@ function harness(stamp = '2026-11-22T23:00:00Z') {
       getElementById: element,
       createElement: tag => new Element(tag),
       createElementNS: (_, tag) => new Element(tag),
+      querySelector: () => null,
+      querySelectorAll: () => [],
       addEventListener() {}
     },
     window: { kalinReady: new Promise(() => {}), location: { search: '?id=circle' }, addEventListener() {} }
@@ -649,4 +651,41 @@ test('Deleting a shift asks first, naming the shift and who has it', async () =>
   app.answerConfirm(true);
   await app.run('deleteShift("taken")');
   assert.equal(removals().length, 1, 'saying yes deletes it');
+});
+
+test('Home lists a waiting join request as a row like the circles above it', () => {
+  const app = harness();
+  app.element('notif').appendChild(new Element('span', 'dot'));
+  app.element('home-brief-body').closest = () => new Element('section');
+  app.load('home', 'window.home = { createSnapshot, renderCirclesCard };');
+  const home = app.context.window.home;
+  const data = home.createSnapshot(user);
+  data.pending = [{ id: 'waiting', circle_name: 'Lola', status: 'pending' }];
+  home.renderCirclesCard(data, []);
+
+  const rows = app.element('circle-grid').children;
+  const waiting = rows.at(-1);
+  assert.deepEqual(waiting.className.split(' '), ['home-circle-row', 'home-circle-pending']);
+  assert.equal(waiting.children.length, 3, 'a dot, the name and a status, like every other circle row');
+  assert.equal(waiting.children[0].className, 'home-dot home-dot-pending');
+  assert.equal(waiting.children[1].textContent, 'LolaRequest sent');
+  assert.equal(waiting.children[2].className, 'tag-wait');
+  assert.equal(waiting.children[2].textContent, 'Waiting for approval');
+  assert.ok(rows.slice(0, -1).every(row => row.className === 'home-circle-row'), 'real circles keep the plain row');
+});
+
+test('The join dialog drops its Create / Join tabs once the request is sent', () => {
+  const app = harness();
+  app.load('dashboard');
+  const tabs = new Element('div', 'seg');
+  app.element('circle-dialog').appendChild(tabs);
+  app.run("dialogTab = 'join'; joinSent = false; syncCircleFooter();");
+  assert.equal(!!tabs.hidden, false, 'tabs are shown while entering a code');
+  assert.equal(!!app.element('join-sent').hidden, true);
+  app.run("joinSent = true; syncCircleFooter();");
+  assert.equal(tabs.hidden, true, 'tabs are hidden once the request is sent');
+  assert.equal(app.element('join-sent').hidden, false);
+  assert.equal(app.element('circle-cancel').textContent, 'Done');
+  app.run("joinSent = false; syncCircleFooter();");
+  assert.equal(tabs.hidden, false, 'tabs come back for the next time the dialog opens');
 });

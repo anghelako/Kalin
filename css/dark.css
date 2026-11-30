@@ -311,3 +311,15 @@ html[data-theme="dark"] .btn-clear { border-color: #5a2a2a; }
 html[data-theme="dark"] .btn-clear:hover { background: #3a1b1b; }
 html[data-theme="dark"] .btn-danger-solid { background: #d92d20; color: #fff; }
 html[data-theme="dark"] .btn-danger-solid:hover:not(:disabled) { background: #f04438; }
+
+/* Pharmacy stat numbers */
+html[data-theme="dark"] body.app .rx-stat-low strong { color: #f5c869; }
+html[data-theme="dark"] body.app .rx-stat-out strong { color: #ff9b92; }
+html[data-theme="dark"] body.app .rx-stat-soon strong { color: #ffb27a; }
+html[data-theme="dark"] body.app-v2 .home-dot-pending { border-color: #5b6b87; }
+
+/* Join request sent */
+html[data-theme="dark"] .join-sent .state-icon {
+  background: #0f3a36;
+  box-shadow: 0 0 0 8px rgba(45, 212, 191, .12);
+}

@@ -392,8 +392,10 @@
       return row;
     });
     for (const request of data.pending) {
-      const row = pendingCard(request);
-      row.classList.add('home-circle-pending');
+      const row = el('div', 'home-circle-row home-circle-pending');
+      const mark = el('span', 'home-dot home-dot-pending');
+      mark.setAttribute('aria-hidden', 'true');
+      row.append(mark, rowText(request.circle_name, 'Request sent'), el('span', 'tag-wait', 'Waiting for approval'));
       rows.push(row);
     }
     grid.replaceChildren(...(rows.length ? rows : [empty('No circles yet')]));

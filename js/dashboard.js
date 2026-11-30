@@ -588,6 +588,9 @@ function syncCircleFooter() {
   document.getElementById('circle-cancel').textContent = sent ? 'Done' : 'Cancel';
   document.getElementById('join-entry').hidden = sent;
   document.getElementById('join-sent').hidden = !sent;
+  // Create / Join tabs make no sense once the request is on its way
+  const tabs = document.getElementById('circle-dialog')?.querySelector('.seg');
+  if (tabs) tabs.hidden = sent;
 }
 
 function setCircleTab(tab) {
