@@ -442,6 +442,13 @@ body.app .req-avatar { background: var(--app-soft); color: var(--navy-900); }
 
 
 /* Circle */
+/* login.css makes .panel a scroll container, for the sign-in column. App cards have nothing to scroll, and
+   its overscroll-behavior: contain made the mouse wheel do nothing while the pointer was over one. */
+body.app .panel {
+  overflow: visible;
+  overscroll-behavior: auto;
+}
+
 body.app :is(.panel, .page-state, .circle-hero, .cal-panel, .rx-card, .rx-stat) {
   padding: var(--app-padding);
   border: 0;
