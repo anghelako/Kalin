@@ -280,9 +280,11 @@ body.app .side .circle-list {
   /* Leave room for the Create circle button, the group gap, and rail padding. */
   max-height: min(270px, 44dvh, calc(var(--app-rail-height) - 71px));
   padding: 5px 0;
-  scrollbar-width: thin;
-  scrollbar-color: #bac6d7 transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
+
+body.app .side .circle-list::-webkit-scrollbar { display: none; }
 
 body.app .side .circle-link,
 body.app .side .nav-item {
@@ -1041,6 +1043,18 @@ body.app #circle-root .circle-slots > .slot:not(.is-maximized) {
   max-height: min(460px, 62dvh);
 }
 
+body.app #circle-root .circle-slots > .slot.slot-ai:not(.is-maximized) {
+  max-height: none;
+}
+
+@media (min-width: 901px) {
+  body.app #circle-root .slot-ai:not(.is-maximized) .chat-log {
+    height: 150px;
+    min-height: 150px;
+    max-height: 150px;
+  }
+}
+
 body.app #circle-root .circle-slots > .slot:not(.is-maximized) :is(.rx-doses, .ai-list) {
   flex: 1 1 auto;
   min-height: 0;
@@ -1065,7 +1079,7 @@ body.app #circle-root .circle-slots > .slot.is-maximized:hover {
   transform: none;
 }
 
-body.app #circle-root .slot-maximize-btn {
+body.app #circle-root :is(.slot-maximize-btn, .chat-scroll-down) {
   flex: none;
   width: 44px;
   min-width: 44px;

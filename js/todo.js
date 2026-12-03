@@ -470,6 +470,9 @@
       titleInput.focus();
     }
 
+    document.addEventListener('kalin:tasks-changed', event => {
+      if (event.detail?.circleId === circle.id) load();
+    });
     load();
   }
 

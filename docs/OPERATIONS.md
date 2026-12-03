@@ -28,23 +28,25 @@ From the repo root, the owner runs the linked-project deployment workflow. Confi
 supabase login
 supabase link --project-ref YOUR_PROJECT_REF
 supabase functions deploy handoff-brief
+supabase functions deploy care-chat
 supabase functions deploy home-digest
 ```
 
-Keep gateway JWT verification enabled for both functions. Omit `--no-verify-jwt`. Append `--use-api` to the deploy commands if Docker is unavailable. Deploy Handoff with its [entry point](../supabase/functions/handoff-brief/index.ts), [handler](../supabase/functions/handoff-brief/handler.mjs), and [shared minimizer](../supabase/functions/_shared/handoff-content.mjs). Also publish the shared module with the static site. [Supabase CLI reference](https://supabase.com/docs/reference/cli/supabase-functions-deploy)
+Keep gateway JWT verification enabled for all functions. Omit `--no-verify-jwt`. Append `--use-api` to the deploy commands if Docker is unavailable. Deploy Handoff with its [entry point](../supabase/functions/handoff-brief/index.ts), [handler](../supabase/functions/handoff-brief/handler.mjs), and [shared minimizer](../supabase/functions/_shared/handoff-content.mjs). Deploy Care Chat with its [entry point](../supabase/functions/care-chat/index.ts) and [handler](../supabase/functions/care-chat/handler.mjs). Care Chat uses the caller's JWT and anon key; it does not need the service-role key. [Supabase CLI reference](https://supabase.com/docs/reference/cli/supabase-functions-deploy)
 
 The 2026-11-23 audit found both endpoints deployed with JWT verification enabled. The [Home Digest stub](../supabase/functions/home-digest/index.ts) returns HTTP 410. Verify actual gateway behavior as part of an authorized smoke test.
 
 ## Edge settings and later AI rollout
 
 - Set `ALLOWED_ORIGINS` to the exact origins of the intended site. Match scheme, host, and port, with no trailing slash or wildcard. Keep dev origins separate from production.
-- The intended disabled configuration leaves `GEMINI_API_KEY` and `HANDOFF_BRIEF_ENABLED` unset. This is the rollout requirement. The archived audit could not confirm the hosted secret inventory or the actual CORS allowlist.
-- `GEMINI_MODEL` is required when enabling generation. The handler also uses the Edge runtime's `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. Keep the privileged credentials in the function runtime.
+- Care Chat can use `CARE_CHAT_ALLOWED_ORIGINS` as a separate exact-origin list; when set, it overrides `ALLOWED_ORIGINS` for Care Chat only. Use this for local synthetic testing without replacing Handoff's shared allowlist.
+- The intended disabled configuration leaves `GEMINI_API_KEY`, `HANDOFF_BRIEF_ENABLED`, and `CARE_CHAT_ENABLED` unset. The archived audit could not confirm the hosted secret inventory or actual CORS allowlist.
+- `GEMINI_MODEL` is required when enabling generation. Care Chat also needs a random `CARE_CHAT_ACTION_SECRET` of at least 32 characters to sign short-lived write confirmations. Both functions use the Edge runtime's `SUPABASE_URL` and `SUPABASE_ANON_KEY`; Handoff additionally uses `SUPABASE_SERVICE_ROLE_KEY` for verified draft writes. Keep all secrets in the function runtime.
 
 1. Review the paid Gemini terms, billing, data handling, and retention before configuring a paid key. Agree on consent and what data may be sent. Use only synthetic notes during rollout testing. [Gemini API terms](https://ai.google.dev/gemini-api/terms)
-2. Configure the key and model in Edge secrets and verify the exact allowlist. Enable the deployment through `HANDOFF_BRIEF_ENABLED` only when the owner authorizes the synthetic test.
-3. In the synthetic circle, the owner selects **Enable AI drafts** in Circle settings. Review the full preview before confirming. Test cancellation, the two generation actions, saved draft provenance, and denial for an outsider.
-4. If the test or review fails, disable deployment generation and turn off consent in the test circle. Opting out stops new reservations. It cannot recall a request already sent.
+2. Apply [the Care Chat migration](../supabase/migrations/20261130100000_care_chat.sql), then [the owner-edit grant migration](../supabase/migrations/20261203090000_care_chat_owner_edits.sql), to a disposable project first. Configure the Gemini key/model, action-signing secret, and exact allowlist. Deploy both functions with JWT verification; enable `HANDOFF_BRIEF_ENABLED` and `CARE_CHAT_ENABLED` only for an authorized synthetic test.
+3. In a synthetic circle, the owner selects **Enable AI features** in Circle settings. Verify the consent text, test off-topic and medical-advice refusal, record a synthetic note and dose with confirmation/cancellation, query last-dose history, and test owner-only shift, Pharmacy item, and schedule changes. Also test outsider/member access, rate limits, and expired/tampered confirmations.
+4. If the test or review fails, disable both deployment flags and turn off circle consent. Opting out stops new requests; it cannot recall a request already sent.
 
 ## Auth and backups
 
@@ -60,7 +62,7 @@ The 2026-11-23 audit found both endpoints deployed with JWT verification enabled
 - [ ] Have two eligible people claim one open shift at the same time. Exactly one should win.
 - [ ] Mark a synthetic dose, check duplicate handling and stock history, then undo. Check the member's 15-minute limit and the owner's authorized Undo.
 - [ ] Leave as the member. Check that eligible unfinished assignments become open, completed shift names remain, and the former member loses access while care history stays in the circle. Check that an owner cannot leave.
-- [ ] With circle consent off, verify both AI buttons are hidden, saved summaries are readable, and Add note works. If consent is on with deployment off, verify the safe message and that the buttons stay hidden after it.
+- [ ] With circle consent off, verify chat input and AI generation controls are disabled while saved summaries remain readable. With consent on, verify Care Chat only uses the supported actions and requires confirmation for note/dose writes. If deployment is off, verify safe errors and no writes.
 - [ ] Verify the notification feed, Home time rollover, and an error-free browser console for the tested flows.
 
 ## Before onboarding real families

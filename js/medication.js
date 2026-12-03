@@ -578,6 +578,10 @@
     if (!document.hidden && state === 'ready' && circleId) load(true);
   });
 
+  document.addEventListener('kalin:medication-changed', event => {
+    if (event.detail?.circleId === circleId && state === 'ready') load(true);
+  });
+
   setupDialog();
   window.KalinMedication = { card };
 })();

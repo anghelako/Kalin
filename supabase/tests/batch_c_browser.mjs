@@ -113,6 +113,16 @@ function mockClient({ ids, member = false }) {
     functions: { invoke: async (name, { body }) => {
       state.calls.push({ name, body });
       if (state.invokeError) return { error: { context: { json: async () => state.invokeError } } };
+      if (name === 'care-chat') {
+        return { data: body.confirmation
+          ? { type: 'reply', message: 'Care note saved.' }
+          : {
+            type: 'confirmation',
+            confirmation_token: 'synthetic-confirmation',
+            action: { kind: 'care_note', body: 'Synthetic note saved locally.' },
+            message: 'Review this care note. Nothing is saved until you confirm.'
+          } };
+      }
       return { data: {
         id: 'draft', body: 'Observed a quiet afternoon.', created_at: '2037-03-06T03:30:00Z', verified_generation: true
       } };
@@ -194,20 +204,21 @@ try {
   const modal = circle.locator('#brief-dialog');
   const send = modal.getByRole('button', { name: 'Send to AI' });
 
+  await circle.getByText('Saved summaries').click();
   await circle.getByText('Previously saved summary.').waitFor();
   assert.equal(await handoff.isVisible(), false);
   assert.equal(await generate.isVisible(), false);
   await settings.click();
-  await circle.getByRole('menuitem', { name: 'Enable AI drafts' }).click();
-  await circle.getByRole('menuitem', { name: 'Disable AI drafts' }).waitFor();
+  await circle.getByRole('menuitem', { name: 'Enable AI features' }).click();
+  await circle.getByRole('menuitem', { name: 'Disable AI features' }).waitFor();
   await generate.waitFor();
   assert.equal(await circle.evaluate(() => window.fixture.rpcs[0].name), 'set_circle_ai_enabled');
 
-  await circle.getByRole('menuitem', { name: 'Disable AI drafts' }).click();
-  await circle.getByRole('menuitem', { name: 'Enable AI drafts' }).waitFor();
+  await circle.getByRole('menuitem', { name: 'Disable AI features' }).click();
+  await circle.getByRole('menuitem', { name: 'Enable AI features' }).waitFor();
   assert.equal(await handoff.isVisible(), false);
   assert.equal(await generate.isVisible(), false);
-  await circle.getByRole('menuitem', { name: 'Enable AI drafts' }).click();
+  await circle.getByRole('menuitem', { name: 'Enable AI features' }).click();
   await handoff.click();
   await modal.getByText('1 note will be sent to Gemini.').waitFor();
   assert.equal(await circle.evaluate(() => window.fixture.calls.length), 0);
@@ -247,19 +258,30 @@ try {
   assert.equal(await generate.isVisible(), false);
   await circle.getByText("AI drafts aren't available yet.").waitFor();
 
-  await circle.getByRole('button', { name: 'Add note' }).click();
-  await circle.locator('#note-body').fill('Synthetic note saved locally.');
-  await circle.getByRole('button', { name: 'Save note' }).click();
-  await circle.getByText('Note saved.').waitFor();
-  assert.deepEqual(await circle.evaluate(() => window.fixture.inserts), [{
-    table: 'care_notes', row: { circle_id: ids.circle, body: 'Synthetic note saved locally.' }
-  }]);
+  await circle.evaluate(() => { window.fixture.invokeError = null; });
+  const chatInput = circle.getByRole('textbox', { name: 'Message the Care assistant' });
+  await chatInput.fill('Add a note: Synthetic note saved locally.');
+  await circle.getByRole('button', { name: 'Send' }).click();
+  await circle.getByText('Synthetic note saved locally.').waitFor();
+  assert.equal(await circle.getByRole('button', { name: 'Confirm save' }).count(), 1);
+  assert.equal(await circle.evaluate(() => window.fixture.calls.filter(call => call.name === 'care-chat').length), 1);
+  await circle.getByRole('button', { name: 'Cancel' }).last().click();
+  assert.equal(await circle.evaluate(() => window.fixture.calls.filter(call => call.body.confirmation).length), 0);
+
+  await chatInput.fill('Add a note: Synthetic note saved locally.');
+  await circle.getByRole('button', { name: 'Send' }).click();
+  await circle.getByRole('button', { name: 'Confirm save' }).click();
+  await circle.getByText('Care note saved.').waitFor();
+  assert.equal(await circle.evaluate(() => window.fixture.calls.filter(call =>
+    call.name === 'care-chat' && call.body.confirmation).length), 1);
+  assert.deepEqual(await circle.evaluate(() => window.fixture.inserts), []);
 
   await circle.reload();
+  await circle.getByText('Saved summaries').click();
   await circle.getByText('Previously saved summary.').waitFor();
   await settings.click();
-  await circle.getByRole('menuitem', { name: 'Enable AI drafts' }).click();
-  await circle.getByRole('menuitem', { name: 'Disable AI drafts' }).waitFor();
+  await circle.getByRole('menuitem', { name: 'Disable AI features' }).click();
+  await circle.getByRole('menuitem', { name: 'Enable AI features' }).waitFor();
   assert.equal(await handoff.isVisible(), false);
   assert.equal(await generate.isVisible(), false);
 
@@ -267,12 +289,14 @@ try {
   member.on('pageerror', error => pageErrors.push(error.message));
   await member.addInitScript(mockClient, { ids, member: true });
   await member.goto(base + '/circle.html?id=' + ids.circle);
+  await member.getByText('Saved summaries').click();
   await member.getByText('Previously saved summary.').waitFor();
   assert.equal(await member.getByRole('button', { name: 'Handoff brief', exact: true }).isVisible(), false);
   assert.equal(await member.getByRole('button', { name: 'Generate summary' }).isVisible(), false);
   await member.getByRole('button', { name: 'Circle settings' }).click();
-  assert.equal(await member.getByRole('menuitem', { name: 'Enable AI drafts' }).count(), 0);
-  assert.ok(await member.getByRole('button', { name: 'Add note' }).isVisible());
+  assert.equal(await member.getByRole('menuitem', { name: 'Enable AI features' }).count(), 0);
+  assert.equal(await member.getByRole('textbox', { name: 'Message the Care assistant' }).isDisabled(), true);
+  assert.equal(await member.getByRole('button', { name: 'Add note' }).count(), 0);
   assert.deepEqual(pageErrors, []);
   console.log('Batch C mock-client browser tests passed for Home, consent, preview, cancellation, confirmation, safe errors, and notes.');
 } finally {

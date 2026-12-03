@@ -169,27 +169,82 @@
     unsafe_output: 'The draft could not be shown safely. Review the care notes instead.',
     save_failed: 'Couldn’t save the draft. Try again later.',
     origin_denied: 'This site is not allowed to use AI.',
-    not_owner: 'Only the circle owner can change this setting.'
+    not_owner: 'Only the circle owner can change this setting.',
+    confirmation_expired: 'That confirmation expired. Send your request again.',
+    invalid_confirmation: 'That confirmation is invalid. Send your request again.',
+    schedule_inactive: 'That medication schedule is no longer active.',
+    item_inactive: 'That medicine is no longer active.',
+    invalid_dose_slot: 'That dose time is not part of the active schedule.',
+    dose_slot_in_future: 'A future dose cannot be recorded as taken.',
+    shift_taken: 'That shift is no longer available to change.',
+    shift_started: 'That shift has already started.',
+    shift_in_past: 'Choose today or a later date for the shift.',
+    shift_overlap: 'That shift overlaps another shift in this circle.',
+    shift_exists: 'A shift already exists at that time.',
+    owner_required: 'Only the circle owner can make this change.',
+    invalid_stock_amount: 'Enter a valid stock amount with up to two decimal places.',
+    stock_limit_exceeded: 'That stock change is outside the supported range.',
+    item_exists: 'That medicine is already in this circle’s Pharmacy.',
+    write_failed: 'Couldn’t save that record. Please try again.'
   };
   const aiMessage = code => Object.hasOwn(AI_ERRORS, code) ? AI_ERRORS[code] : 'AI is unavailable. Try again later.';
+  const CHAT_ERRORS = {
+    ...AI_ERRORS,
+    ai_disabled: 'AI chat isn’t available for this circle yet.',
+    invalid_request: 'I couldn’t accept that chat message. Please try describing the app task again.',
+    cooldown: 'Please wait a moment before sending another message.',
+    daily_limit: 'You’ve reached today’s chat limit. Try again tomorrow.'
+  };
+  const chatMessage = code => Object.hasOwn(CHAT_ERRORS, code) ? CHAT_ERRORS[code] : 'Care Chat is unavailable. Try again later.';
 
   let aiEntries = [];
   let aiState = 'loading'; // 'loading' | 'ready' | 'error'
   let aiError = '';
   let aiBusy = false;
   let aiListEl = null;
+  let summaryArchiveEl = null;
+  let summaryToggleBtn = null;
   let aiStatusEl = null;
   let aiStatusTimer = null;
   let generateBtn = null;
   let aiSettingBtn = null;
   let aiSettingBusy = false;
   let aiUnavailable = false;
+  let chatUnavailable = false;
+  let chatBusy = false;
+  let chatAwaitingConfirmation = false;
+  let chatAwaitingUserInput = false;
+  let guidedChatIntent = null;
+  let guidedChatMessages = [];
+  let chatLogEl = null;
+  let chatScrollBtn = null;
+  let chatAccessEl = null;
+  let chatSuggestionsEl = null;
+  let chatInput = null;
+  let chatSendBtn = null;
+
+  function setSummaryPopoverOpen(open) {
+    if (!aiListEl || !summaryToggleBtn) return;
+    aiListEl.hidden = !open;
+    summaryToggleBtn.setAttribute('aria-expanded', String(open));
+  }
+
+  document.addEventListener('click', event => {
+    if (summaryArchiveEl && !summaryArchiveEl.contains(event.target)) setSummaryPopoverOpen(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') setSummaryPopoverOpen(false);
+  });
 
   const handoffBtn = document.getElementById('handoff');
   const aiUnavailableKey = () => 'kalin.aiUnavailable.' + currentUser.id;
 
   function canGenerateAi() {
     return thisCircle?.ai_enabled === true && !aiUnavailable;
+  }
+
+  function canUseChat() {
+    return thisCircle?.ai_enabled === true && !chatUnavailable;
   }
 
   function formatDateTime(value) {
@@ -213,9 +268,23 @@
       handoffBtn.hidden = hidden;
       handoffBtn.disabled = busy || aiSettingBusy;
     }
+    if (chatInput) chatInput.disabled = !canUseChat() || chatBusy || aiSettingBusy;
+    if (chatSendBtn) chatSendBtn.disabled = !canUseChat() || chatBusy || aiSettingBusy;
+    if (chatSuggestionsEl) {
+      chatSuggestionsEl.querySelectorAll('button').forEach(button => {
+        button.disabled = !canUseChat() || chatBusy || aiSettingBusy;
+      });
+    }
+    if (chatAccessEl) {
+      const accessMessage = !thisCircle?.ai_enabled
+        ? 'AI is off for this circle. The owner can enable it in Circle settings.'
+        : chatUnavailable ? chatMessage('ai_disabled') : '';
+      chatAccessEl.textContent = accessMessage;
+      chatAccessEl.hidden = !accessMessage;
+    }
     if (aiSettingBtn) {
       aiSettingBtn.disabled = busy || aiSettingBusy;
-      aiSettingBtn.textContent = thisCircle.ai_enabled ? 'Disable AI drafts' : 'Enable AI drafts';
+      aiSettingBtn.textContent = thisCircle.ai_enabled ? 'Disable AI features' : 'Enable AI features';
     }
   }
 
@@ -272,10 +341,11 @@
     if (!isOwner() || aiBusy || aiSettingBusy) return;
     const enabled = !thisCircle.ai_enabled;
     if (enabled && !(await KalinConfirm.ask({
-      title: 'Turn on AI drafts?',
-      message: 'Members of this circle will be able to send reviewed, minimized care notes to Gemini to get AI drafts. ' +
+      title: 'Turn on AI features?',
+      message: 'Circle members can send chat messages to Gemini for intent classification and app-help replies. Dose history stays in this app; existing handoff and summary drafts send reviewed, minimized care notes to Gemini. ' +
+        'Care Chat reads only circle records needed to complete the request and asks before saving anything. ' +
         'Only turn this on after getting consent for sharing.',
-      confirmLabel: 'Turn on AI drafts',
+      confirmLabel: 'Turn on AI features',
       tone: 'warning'
     }))) return;
 
@@ -289,8 +359,9 @@
         flashStatus(aiMessage(error ? undefined : data), true);
       } else {
         thisCircle.ai_enabled = enabled;
+        if (enabled) chatUnavailable = false;
         if (aiUnavailable) flashStatus(aiMessage('ai_disabled'), true);
-        else flashStatus(enabled ? 'AI drafts are enabled for this circle.' : 'AI drafts are disabled for this circle.');
+        else flashStatus(enabled ? 'AI features are enabled for this circle.' : 'AI features are disabled for this circle.');
       }
     } catch {
       flashStatus(aiMessage(), true);
@@ -393,30 +464,386 @@
     renderAiList();
   }
 
-  function aiLogCard() {
-    const { section, head } = card('Latest summary');
+  async function chatErrorMessage(error) {
+    try {
+      if (error.context && typeof error.context.json === 'function') {
+        const body = await error.context.json();
+        if (body && Object.hasOwn(AI_ERRORS, body.code)) {
+          if (body.code === 'ai_disabled') chatUnavailable = true;
+          setAiBusy(aiBusy);
+          return chatMessage(body.code);
+        }
+      }
+    } catch {
+      // Gateways and network failures may not include a JSON response.
+    }
+    return chatMessage(error.context?.status === 401 ? 'unauthorized' : undefined);
+  }
+
+  async function chatErrorCode(error) {
+    try {
+      if (error.context && typeof error.context.clone === 'function') {
+        const body = await error.context.clone().json();
+        return typeof body?.code === 'string' ? body.code : null;
+      }
+    } catch {
+      // Some function errors do not include a JSON response.
+    }
+    return null;
+  }
+
+  function addChatMessage(role, text) {
+    const message = el('div', 'chat-message chat-' + role, text);
+    chatLogEl.appendChild(message);
+    refreshChatScrollButton();
+    return message;
+  }
+
+  function refreshChatScrollButton() {
+    if (!chatLogEl || !chatScrollBtn) return;
+    chatScrollBtn.hidden = chatLogEl.scrollHeight <= chatLogEl.clientHeight ||
+      chatLogEl.scrollTop + chatLogEl.clientHeight >= chatLogEl.scrollHeight - 8;
+  }
+
+  function showChatSuggestions() {
+    if (!chatSuggestionsEl || !chatLogEl || !canUseChat() ||
+        chatAwaitingConfirmation || chatAwaitingUserInput) return;
+    chatSuggestionsEl.hidden = false;
+    chatLogEl.appendChild(chatSuggestionsEl);
+    refreshChatScrollButton();
+  }
+
+  function showChatConfirmation(data) {
+    if (typeof data.confirmation_token !== 'string' || !data.confirmation_token ||
+        typeof data.message !== 'string' || !data.action || typeof data.action !== 'object') {
+      addChatMessage('assistant', chatMessage());
+      return;
+    }
+
+    chatAwaitingConfirmation = true;
+    chatAwaitingUserInput = false;
+    chatSuggestionsEl.hidden = true;
+    const box = el('div', 'chat-confirm');
+    box.appendChild(el('p', 'chat-confirm-message', data.message));
+    if (data.action.kind === 'care_note' && typeof data.action.body === 'string') {
+      box.append(el('strong', '', 'Care note preview'), el('p', 'chat-confirm-preview', data.action.body));
+    } else if (data.action.kind === 'dose' &&
+        ['name', 'amount', 'timing'].every(key => typeof data.action[key] === 'string')) {
+      box.append(
+        el('strong', '', 'Medication record preview'),
+        el('p', 'chat-confirm-preview', data.action.name + ' · ' + data.action.amount + ' · ' + data.action.timing)
+      );
+    } else if (data.action.kind === 'shift' &&
+        ['claim', 'release'].includes(data.action.operation) && typeof data.action.timing === 'string') {
+      box.append(
+        el('strong', '', 'Shift change preview'),
+        el('p', 'chat-confirm-preview',
+          (data.action.operation === 'claim' ? 'Volunteer for' : 'Release') + ' · ' + data.action.timing)
+      );
+    } else if (data.action.kind === 'shift_config' &&
+        ['create', 'edit'].includes(data.action.operation) && typeof data.action.timing === 'string') {
+      box.append(
+        el('strong', '', 'Calendar shift preview'),
+        el('p', 'chat-confirm-preview',
+          (data.action.operation === 'create' ? 'Create shift' : 'Edit shift') + ' · ' + data.action.timing)
+      );
+    } else if (data.action.kind === 'task' &&
+        ['create', 'edit', 'complete', 'reopen'].includes(data.action.operation) &&
+        typeof data.action.title === 'string') {
+      let preview = data.action.title;
+      if (data.action.operation === 'edit' && typeof data.action.replacement === 'string') {
+        preview += ' → ' + data.action.replacement;
+      } else if (typeof data.action.timing === 'string') {
+        preview += ' · ' + data.action.timing;
+      }
+      box.append(
+        el('strong', '', 'Task change preview'),
+        el('p', 'chat-confirm-preview',
+          (data.action.operation === 'create' ? 'Add' : data.action.operation === 'edit' ? 'Edit' :
+            data.action.operation === 'complete' ? 'Mark done' : 'Reopen') + ' · ' + preview)
+      );
+    } else if (data.action.kind === 'stock' &&
+        ['add', 'remove', 'set'].includes(data.action.mode) &&
+        ['name', 'amount', 'next'].every(key => typeof data.action[key] === 'string')) {
+      box.append(
+        el('strong', '', 'Pharmacy stock preview'),
+        el('p', 'chat-confirm-preview',
+          data.action.name + ' · ' + data.action.mode + ' ' + data.action.amount + ' · new stock ' + data.action.next)
+      );
+    } else if (data.action.kind === 'pharmacy_item' &&
+        ['add', 'edit'].includes(data.action.operation) &&
+        ['name', 'details'].every(key => typeof data.action[key] === 'string')) {
+      box.append(
+        el('strong', '', 'Pharmacy item preview'),
+        el('p', 'chat-confirm-preview',
+          (data.action.operation === 'add' ? 'Add ' : 'Edit ') + data.action.name + ' · ' + data.action.details)
+      );
+    } else if (data.action.kind === 'schedule_config' &&
+        ['create', 'edit'].includes(data.action.operation) &&
+        ['name', 'dose', 'summary'].every(key => typeof data.action[key] === 'string')) {
+      box.append(
+        el('strong', '', 'Medication schedule preview'),
+        el('p', 'chat-confirm-preview',
+          (data.action.operation === 'create' ? 'Add ' : 'Edit ') + data.action.name +
+          ' · ' + data.action.dose + ' · ' + data.action.summary)
+      );
+    } else if (data.action.kind === 'schedule' && data.action.operation === 'stop' &&
+        ['name', 'timing'].every(key => typeof data.action[key] === 'string')) {
+      box.append(
+        el('strong', '', 'Medication schedule preview'),
+        el('p', 'chat-confirm-preview', 'Stop ' + data.action.name + ' · ' + data.action.timing)
+      );
+    } else {
+      addChatMessage('assistant', chatMessage());
+      return;
+    }
+
+    const actions = el('div', 'chat-confirm-actions');
+    const confirm = el('button', 'btn-solid small',
+      ['shift', 'shift_config', 'task', 'stock', 'pharmacy_item', 'schedule', 'schedule_config'].includes(data.action.kind)
+        ? 'Confirm change' : 'Confirm save');
+    confirm.type = 'button';
+    const cancel = el('button', 'btn-ghost small', 'Cancel');
+    cancel.type = 'button';
+    confirm.addEventListener('click', async () => {
+      if (!canUseChat() || chatBusy) return;
+      confirm.disabled = true;
+      cancel.disabled = true;
+      addChatMessage('user', 'Confirm save');
+      chatBusy = true;
+      setAiBusy(aiBusy);
+      try {
+        const { data: result, error } = await client.functions.invoke('care-chat', {
+          body: { circle_id: thisCircle.id, confirmation: data.confirmation_token }
+        });
+        if (error) {
+          addChatMessage('assistant', await chatErrorMessage(error));
+          return;
+        }
+        if (result?.type !== 'reply' || typeof result.message !== 'string') {
+          addChatMessage('assistant', chatMessage());
+          return;
+        }
+        chatAwaitingConfirmation = false;
+        box.replaceChildren(el('p', 'chat-confirmed', result.message));
+        addChatMessage('assistant', result.message);
+        if (['dose', 'stock', 'pharmacy_item', 'schedule', 'schedule_config'].includes(data.action.kind)) {
+          document.dispatchEvent(new CustomEvent('kalin:medication-changed', {
+            detail: { circleId: thisCircle.id }
+          }));
+        } else if (['shift', 'shift_config'].includes(data.action.kind)) {
+          document.dispatchEvent(new CustomEvent('kalin:shifts-changed', {
+            detail: { circleId: thisCircle.id }
+          }));
+        } else if (data.action.kind === 'task') {
+          document.dispatchEvent(new CustomEvent('kalin:tasks-changed', {
+            detail: { circleId: thisCircle.id }
+          }));
+        }
+      } catch {
+        addChatMessage('assistant', chatMessage());
+      } finally {
+        chatBusy = false;
+        setAiBusy(aiBusy);
+        if (chatAwaitingConfirmation) {
+          confirm.disabled = false;
+          cancel.disabled = false;
+        } else {
+          showChatSuggestions();
+        }
+      }
+    });
+    cancel.addEventListener('click', () => {
+      chatAwaitingConfirmation = false;
+      box.replaceChildren(el('p', 'chat-cancelled', 'Cancelled. Nothing was saved.'));
+      showChatSuggestions();
+    });
+    actions.append(confirm, cancel);
+    box.appendChild(actions);
+    chatLogEl.appendChild(box);
+    refreshChatScrollButton();
+  }
+
+  async function submitChat(message) {
+    if (!canUseChat() || chatBusy || !thisCircle || !message) return;
+    const flowIntent = guidedChatIntent;
+    const requestMessage = flowIntent
+      ? [...guidedChatMessages, message].join('\n')
+      : message;
+    if (flowIntent) guidedChatMessages.push(message);
+    addChatMessage('user', message);
+    if (chatSuggestionsEl) chatSuggestionsEl.hidden = true;
+    chatInput.value = '';
+    const pending = addChatMessage('assistant', 'Checking this circle…');
+    chatBusy = true;
+    setAiBusy(aiBusy);
+    try {
+      const body = { circle_id: thisCircle.id, message: requestMessage };
+      if (flowIntent) body.guided_intent = flowIntent;
+      let { data, error } = await client.functions.invoke('care-chat', { body });
+      if (error && flowIntent && error.context?.status === 400 &&
+          await chatErrorCode(error) === 'invalid_request') {
+        const prefix = flowIntent === 'log_note'
+          ? 'Add a care note: '
+          : 'Record the dose already given: ';
+        const legacyMessage = prefix + requestMessage;
+        if (Array.from(legacyMessage).length <= 1000) {
+          ({ data, error } = await client.functions.invoke('care-chat', {
+            body: { circle_id: thisCircle.id, message: legacyMessage }
+          }));
+        }
+      }
+      if (error) {
+        pending.textContent = await chatErrorMessage(error);
+        if (flowIntent) chatAwaitingUserInput = true;
+        return;
+      }
+      if (data?.type === 'confirmation') {
+        guidedChatIntent = null;
+        guidedChatMessages = [];
+        chatAwaitingUserInput = false;
+        pending.remove();
+        showChatConfirmation(data);
+      } else if (data?.type === 'reply' && typeof data.message === 'string') {
+        pending.textContent = data.message;
+        chatAwaitingUserInput = !!(flowIntent && data.awaiting_input === true);
+        if (flowIntent && !chatAwaitingUserInput) {
+          guidedChatIntent = null;
+          guidedChatMessages = [];
+        }
+      } else {
+        pending.textContent = chatMessage();
+        if (flowIntent) chatAwaitingUserInput = true;
+      }
+    } catch {
+      pending.textContent = chatMessage();
+      if (flowIntent) chatAwaitingUserInput = true;
+    } finally {
+      chatBusy = false;
+      setAiBusy(aiBusy);
+      showChatSuggestions();
+      if (canUseChat()) chatInput.focus();
+    }
+  }
+
+  function startGuidedChat(suggestion) {
+    if (!canUseChat() || chatBusy) return;
+    guidedChatIntent = suggestion.intent || null;
+    guidedChatMessages = [];
+    chatAwaitingUserInput = !!guidedChatIntent;
+    chatSuggestionsEl.hidden = true;
+    addChatMessage('user', suggestion.label);
+    addChatMessage('assistant', suggestion.guidance);
+    chatInput.placeholder = suggestion.placeholder;
+    chatInput.focus();
+  }
+
+  function careAssistantCard() {
+    const { section, head } = card('Care assistant');
     section.classList.add('slot', 'slot-ai');
-
-    const actions = el('div', 'panel-actions');
-
-    const addNoteBtn = el('button', 'btn-ghost small', 'Add note');
-    addNoteBtn.type = 'button';
-    addNoteBtn.addEventListener('click', openNote);
 
     generateBtn = el('button', 'btn-solid small', 'Generate summary');
     generateBtn.type = 'button';
     generateBtn.addEventListener('click', () => openBrief('summary'));
-
-    actions.append(addNoteBtn, generateBtn);
-    setAiBusy(aiBusy);
+    const actions = el('div', 'panel-actions');
+    actions.appendChild(generateBtn);
     head.appendChild(actions);
+
+    chatLogEl = el('div', 'chat-log');
+    chatLogEl.setAttribute('role', 'log');
+    chatLogEl.setAttribute('aria-live', 'polite');
+    chatLogEl.setAttribute('aria-label', 'Care assistant conversation');
+    chatLogEl.addEventListener('scroll', refreshChatScrollButton);
+
+    const chatLogWrap = el('div', 'chat-log-wrap');
+    chatScrollBtn = el('button', 'btn-ghost small chat-scroll-down', '↓');
+    chatScrollBtn.type = 'button';
+    chatScrollBtn.hidden = true;
+    chatScrollBtn.setAttribute('aria-label', 'Scroll to the latest chat message');
+    chatScrollBtn.title = 'Scroll to latest message';
+    chatScrollBtn.addEventListener('click', () => {
+      chatLogEl.scrollTop = Math.max(0, chatLogEl.scrollHeight - chatLogEl.clientHeight);
+      refreshChatScrollButton();
+    });
+    chatLogWrap.append(chatLogEl, chatScrollBtn);
+
+    chatAccessEl = el('p', 'chat-access');
+    chatAccessEl.setAttribute('role', 'status');
+    chatSuggestionsEl = el('div', 'chat-suggestions');
+    chatSuggestionsEl.setAttribute('role', 'group');
+    chatSuggestionsEl.setAttribute('aria-label', 'Care assistant suggestions');
+    [
+      {
+        label: 'Add a care note',
+        intent: 'log_note',
+        guidance: 'Describe what you would like recorded in your own words. I’ll prepare a note for you to review before saving.',
+        placeholder: 'Describe an observation to save…'
+      },
+      {
+        label: 'Record a dose already given',
+        intent: 'log_dose',
+        guidance: 'Tell me which scheduled dose was already given and when. I’ll show you the record before saving it.',
+        placeholder: 'Describe the dose that was already given…'
+      },
+      { label: 'Check open shifts', prompt: 'What shifts are available this week?' },
+      { label: 'Check tasks', prompt: 'What tasks are due?' },
+      { label: 'Check the Pharmacy', prompt: 'What is in the Pharmacy?' },
+      { label: 'Check the last recorded dose', prompt: 'When was the last dose?' }
+    ].forEach(suggestion => {
+      const button = el('button', 'chat-suggestion', suggestion.label);
+      button.type = 'button';
+      button.addEventListener('click', async () => {
+        if (suggestion.prompt) {
+          guidedChatIntent = null;
+          guidedChatMessages = [];
+          chatAwaitingUserInput = false;
+          await submitChat(suggestion.prompt);
+        } else startGuidedChat(suggestion);
+      });
+      chatSuggestionsEl.appendChild(button);
+    });
+    chatLogEl.appendChild(chatSuggestionsEl);
+
+    chatInput = document.createElement('textarea');
+    chatInput.className = 'chat-input';
+    chatInput.rows = 2;
+    chatInput.maxLength = 1000;
+    chatInput.placeholder = 'Ask a question or describe what you need in your own words…';
+    chatInput.setAttribute('aria-label', 'Message the Care assistant');
+    const chatForm = document.createElement('form');
+    chatForm.className = 'chat-form';
+    chatSendBtn = el('button', 'btn-solid', 'Send');
+    chatSendBtn.type = 'submit';
+    chatForm.append(chatInput, chatSendBtn);
+    chatForm.addEventListener('submit', event => {
+      event.preventDefault();
+      void submitChat(chatInput.value.trim());
+    });
+    chatInput.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        void submitChat(chatInput.value.trim());
+      }
+    });
 
     aiStatusEl = el('p', 'ai-status');
     aiStatusEl.setAttribute('role', 'status');
-    if (aiUnavailable) flashStatus(aiMessage('ai_disabled'), true);
+    summaryArchiveEl = el('div', 'chat-archive');
+    summaryToggleBtn = el('button', 'chat-archive-toggle', 'Saved summaries');
+    summaryToggleBtn.type = 'button';
+    summaryToggleBtn.setAttribute('aria-expanded', 'false');
+    summaryToggleBtn.setAttribute('aria-controls', 'saved-summaries-list');
+    summaryToggleBtn.addEventListener('click', () => setSummaryPopoverOpen(aiListEl.hidden));
     aiListEl = el('div', 'ai-list');
-    section.append(aiStatusEl, aiListEl);
-
+    aiListEl.id = 'saved-summaries-list';
+    aiListEl.setAttribute('role', 'region');
+    aiListEl.setAttribute('aria-label', 'Saved summaries');
+    aiListEl.hidden = true;
+    summaryArchiveEl.append(summaryToggleBtn, aiListEl);
+    section.append(chatAccessEl, chatLogWrap, chatForm, aiStatusEl, summaryArchiveEl);
+    setTimeout(refreshChatScrollButton, 0);
+    setAiBusy(aiBusy);
+    if (aiUnavailable) flashStatus(aiMessage('ai_disabled'), true);
     renderAiList();
     return section;
   }
@@ -542,56 +969,6 @@
       briefCopy.textContent = 'Select the text and copy';
     }
     setTimeout(() => { briefCopy.textContent = 'Copy'; }, 2000);
-  });
-
-  /* ----- Add care note dialog ----- */
-
-  const noteDialog = document.getElementById('note-dialog');
-  const noteForm = document.getElementById('note-form');
-  const noteBody = document.getElementById('note-body');
-  const noteError = document.getElementById('note-error');
-  const noteSave = document.getElementById('note-save');
-
-  function openNote() {
-    noteForm.reset();
-    noteError.textContent = '';
-    noteDialog.showModal();
-    noteBody.focus();
-  }
-
-  document.getElementById('note-close').addEventListener('click', () => noteDialog.close());
-  document.getElementById('note-cancel').addEventListener('click', () => noteDialog.close());
-  noteDialog.addEventListener('click', e => {
-    if (e.target === noteDialog) noteDialog.close();
-  });
-
-  noteForm.addEventListener('submit', async e => {
-    e.preventDefault();
-    noteError.textContent = '';
-
-    const body = noteBody.value.trim();
-    if (!body) { noteError.textContent = 'Write a note first.'; return; }
-    if (!thisCircle) return;
-
-    noteSave.disabled = true;
-    noteSave.textContent = 'Saving…';
-
-    const { error } = await client
-      .from('care_notes')
-      .insert({ circle_id: thisCircle.id, body });
-
-    noteSave.disabled = false;
-    noteSave.textContent = 'Save note';
-
-    if (error) {
-      noteError.textContent = isMissingTable(error)
-        ? 'Saving care notes isn’t available yet.'
-        : 'Couldn’t save the note. Try again.';
-      return;
-    }
-
-    noteDialog.close();
-    flashStatus('Note saved.');
   });
 
   /* ---------- Shifts: who's on duty + volunteering board ---------- */
@@ -910,8 +1287,8 @@
     const cards = [
       medicationSlot(),
       todo.section,
+      careAssistantCard(),
       boardCard(),
-      aiLogCard()
     ];
     cards.forEach(section => {
       attachMaximize(section);
@@ -1048,6 +1425,11 @@
     loadAiLog();
     loadDuty();
     loadBoard();
+    document.addEventListener('kalin:shifts-changed', event => {
+      if (event.detail?.circleId !== thisCircle?.id) return;
+      loadDuty();
+      loadBoard();
+    });
     Time.onMinute(() => {
       loadDuty();
       updateBoardButtons();

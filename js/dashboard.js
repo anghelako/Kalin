@@ -1,13 +1,30 @@
 /* Kalin shared app bootstrap: resolves the active Supabase session for every app page. */
 let client = null;
 let currentUser = null;
+let authClients = [];
 
 async function signOut() {
   window.kalinShellCache?.clear();
+  if (signOutButton) {
+    signOutButton.disabled = true;
+    const label = signOutButton.querySelector('span');
+    if (label) label.textContent = 'Signing out…';
+  }
   try {
-    if (client) await client.auth.signOut();
-  } finally {
+    await signOutKalinClients(authClients);
     window.location.replace('login.html');
+  } catch (error) {
+    console.error('Kalin sign out failed:', error);
+    if (signOutButton) {
+      signOutButton.disabled = false;
+      signOutButton.setAttribute('aria-label', 'Sign out failed. Try again.');
+      const label = signOutButton.querySelector('span');
+      if (label) label.textContent = 'Sign out failed — retry';
+    }
+    const status = document.getElementById('app-error');
+    if (status) {
+      status.textContent = 'We could not sign you out. Please try again.';
+    }
   }
 }
 
@@ -35,15 +52,18 @@ window.kalinReady = (async function bootstrapKalin() {
   try {
     for (const storage of [window.localStorage, window.sessionStorage]) {
       const candidate = createKalinClient(storage);
+      authClients.push(candidate);
       const { data, error } = await candidate.auth.getSession();
       if (error) throw error;
-      if (data.session) {
+      if (data.session && !client) {
         client = candidate;
         currentUser = data.session.user;
-        KalinTime.syncClock(client);
-        showUser(currentUser);
-        return currentUser;
       }
+    }
+    if (client) {
+      KalinTime.syncClock(client);
+      showUser(currentUser);
+      return currentUser;
     }
     window.location.replace('login.html');
     return null;
