@@ -23,7 +23,7 @@ A static HTML/CSS/JavaScript care-coordination prototype for families and caregi
 | `dashboard.html`, `css/dashboard.css` | Home: circle cards, create-circle dialog, sidebar layout (shared by all app pages). |
 | `js/dashboard.js` | **Shared app bootstrap for every app page** (session guard, sidebar Circles drawer, circle loading, create-circle dialog). Also loaded by `calendar.html` and `circle.html`. |
 | `calendar.html`, `js/calendar.js`, `css/calendar.css` | Weekly shift calendar connected to Supabase: volunteer, release, owner-only create/delete shift dialog. |
-| `circle.html`, `js/circle.js`, `css/circle.css` | A single circle's page (`circle.html?id=<uuid>`): header card, AI log, Handoff brief dialog, Add note dialog, placeholders. |
+| `circle.html`, `js/circle.js`, `css/circle.css` | A single circle's page (`circle.html?id=<uuid>`): header card, Care assistant, saved AI drafts, Handoff brief dialog, and placeholders. |
 | `pharmacy.html`, `js/pharmacy.js`, `css/pharmacy.css` | **Virtual Pharmacy** for a circle (`pharmacy.html?id=<uuid>`): medicines, stock, low-stock/expiry chips, add/edit, adjust stock, stock history. `pharmacy.html` also loads `circle.css` for shared pieces (`.panel`, `.back-link`, `.page-state`). |
 | `js/pharmacy-core.js` | `KalinRx`: shared helpers (forms/units, "1 tablet" text, date/time, due-today rule, stock/expiry status, chips, error text). Loaded by `pharmacy.html` and `circle.html`. |
 | `js/medication.js` | The **Medication panel** on the circle page (today's doses, Mark taken / Undo, as-needed, owner's Add medication + schedules). Exposes `window.KalinMedication.card()`, called by `circle.js`. |
@@ -31,6 +31,7 @@ A static HTML/CSS/JavaScript care-coordination prototype for families and caregi
 | `supabase/pharmacy_setup.sql` | Pharmacy inventory, schedules, doses, stock ledger + the four functions. Run once after the circles setup. |
 | `supabase/shifts_setup.sql` | SQL for `profiles` + `shifts` + volunteer/release functions. Paste into the Supabase SQL Editor. |
 | `supabase/functions/handoff-brief/index.ts` | Edge Function that calls Gemini. Deployed by pasting into the Supabase dashboard (not auto-deployed from this folder). |
+| `supabase/functions/care-chat/` | Circle-scoped Care Chat Edge Function and handler. It supports approved lookups and confirmed actions; chat transcripts are not stored. |
 
 ## Supabase setup
 
@@ -64,30 +65,33 @@ Limit users to 5 active created circles with a `before insert` trigger on `circl
 - Circle page (`circle.html`): header card with "[Name]'s care circle", description (only if set), live **On duty** (green dot + name when the current shift, by the device's clock, is assigned; morning 7:00–15:00, evening 15:00–22:00; refreshed every minute), gear menu for the owner with **Delete circle**.
 - **Calendar** (code written, tested only with a mock): real circles in the "Viewing" dropdown, shifts for the visible week with the volunteer's name (from `profiles`), Volunteer / Release buttons, owner-only **Create shift** dialog (circle, date, morning/evening/both, repeat none/daily/weekly for 1–12 weeks, existing shifts are skipped) and an × to delete a shift. Circle colors use the same hash as the sidebar (`colorFor` in `dashboard.js`, PALETTE order matches `CIRCLE_COLORS`).
 - **Shift volunteering board** (circle page): open shifts in the next 14 days for that circle with a Volunteer button.
-- **AI feature (code written, see "Not verified")**:
+- **AI features**:
   - **Handoff brief** button (top bar) opens a dialog, calls the `handoff-brief` Edge Function with `kind: 'handoff_brief'`, shows the result with a Copy button and "AI-generated draft. Not medical advice."
-  - **AI log** card lists saved `ai_log` rows (newest first, empty state "No summaries yet"), has **Generate summary** (`kind: 'summary'`) and **Add note** (inserts into `care_notes`, max 2000 chars).
-  - Errors from the function (rate limit, no notes, not configured) are shown inline; buttons are disabled while a request runs.
+  - **Care assistant** supports natural-language conversation about using the web app, lookups, and confirmed actions for circle records. Members can save care notes, record doses already given, manage tasks, and claim or release shifts; owners can manage shifts, Pharmacy items, stock, and medication schedules. It asks for missing details instead of requiring a command template and explains app features and limits naturally. Enter sends; Shift+Enter adds a line. Writes require confirmation and ambiguous records are not guessed.
+  - The assistant redirects unrelated topics and cannot provide medical advice or execute arbitrary database actions. App-help responses and classification are sent to Gemini; circle records remain in the signed-in member's RLS context and are not sent to Gemini. Messages are temporary in the page and are not saved as chat history. Saved summaries remain available under **Saved summaries**.
+  - AI features use the existing owner-controlled, per-circle consent. Clear read-only lookups stay in the app; other requests may be sent to Gemini. Circle history is queried through the signed-in member's RLS context and is not sent to Gemini. Errors are shown safely inline.
 - **To do**: Circle members can add tasks with optional due dates, edit them, and mark them complete or reopen them. The task creator and circle owner can delete tasks. Tasks are saved in Supabase and shared with the circle.
 
 ### Not built yet
-- Editing a shift, assigning a shift to someone else, swapping shifts, shift notifications, time zones other than the device's own.
+- Editing a shift in Calendar, assigning a shift to someone else, swapping shifts, shift notifications, time zones other than the device's own. (Owners can edit shifts through confirmed Care Chat actions.)
 - Invites (there is still no way to add other members to a circle, so the volunteer flow can only be exercised end to end once invites exist or rows are added to `circle_members` by hand). Member names now come from `profiles` where they are displayed (calendar, on duty).
 - Notifications.
 - Edit circle name/description: the code (`openEdit`, `#edit-dialog`) still exists but no UI opens it.
 - Unused-but-kept helpers in `js/circle.js`: `dutyCard`, `weekCard`, `membersCard`, `settingsCard`, `memberRow`.
-- Viewing/deleting individual care notes (only adding exists).
+- Viewing/deleting individual care notes (Care Chat can add notes).
 
-### AI feature: how it works
+### AI features: how they work
 - Edge Function `handoff-brief` (`supabase/functions/handoff-brief/index.ts`): input `{ circle_id, kind }`, `kind` is `handoff_brief` or `summary`. It builds a Supabase client from the caller's `Authorization` header + anon key (RLS applies, no service-role key), refuses if the circle already generated an `ai_log` row in the last 60 s (429), reads the latest 50 `care_notes` (404 if none), calls Gemini `generateContent` (`x-goog-api-key`, model from `GEMINI_MODEL`), inserts the result into `ai_log`, and returns `{ id, body, created_at }`. Errors return `{ error }` with a safe message. Notes are treated as untrusted data in the prompt. The prompt forbids medical advice and dose suggestions.
-- Secrets (Edge Functions → Secrets): `GEMINI_API_KEY`, `GEMINI_MODEL` (stable Flash/Flash-Lite ID, not `preview`/`exp`).
-- Deploy: Dashboard → Edge Functions → Deploy a new function → Via Editor → name `handoff-brief` → paste the file → Deploy.
+- Edge Function `care-chat` (`supabase/functions/care-chat/index.ts`): uses the caller's JWT and anon key only. Gemini interprets natural-language requests and writes concise app-help replies; fixed server handlers perform current-circle lookups and supported actions. Requests unrelated to this web app are redirected, and medical-advice requests receive a safe boundary reply. The note and dose starter buttons pass a whitelisted user-selected intent directly to fixed handlers. Dose clarification remains multi-turn, and all writes require a five-minute signed confirmation. Owner-only actions include shift creation/editing, Pharmacy item add/edit and stock changes, and medication schedule create/edit/stop; members can claim/release shifts, manage tasks, save notes, and record scheduled doses already given. Schedule changes require user-supplied values and an active Pharmacy item; they do not give medical advice. Records are read in the caller's RLS context and never sent to Gemini; model output is never executed as a database command.
+- Apply [the Care Chat migration](supabase/migrations/20261130100000_care_chat.sql) before enabling the function. Apply [the owner-edit grant migration](supabase/migrations/20261203090000_care_chat_owner_edits.sql) after the Care Chat migration and the pharmacy setup to permit owner edits to schedule configuration fields. `reserve_care_chat` allows each member 50 requests per Manila calendar day and enforces a two-second cooldown per circle. Requests are reserved before lookup or Gemini processing, so failed Gemini attempts also count; the daily quota resets at Manila midnight.
+- Secrets (Edge Functions → Secrets): `GEMINI_API_KEY`, `GEMINI_MODEL` (stable Flash/Flash-Lite ID, not `preview`/`exp`), `CARE_CHAT_ENABLED=true`, and a random `CARE_CHAT_ACTION_SECRET` of at least 32 characters. Care Chat uses `CARE_CHAT_ALLOWED_ORIGINS` when set, otherwise it falls back to the shared `ALLOWED_ORIGINS`; use an exact-origin allowlist. Keep `HANDOFF_BRIEF_ENABLED` separate for Handoff.
+- Deploy: deploy `care-chat` and `handoff-brief` with JWT verification enabled. Keep the function secrets out of browser code.
 - Free tier: use made-up data only (Google may use free-tier prompts to improve products). Before real families use it, switch to a billing-enabled key and get consent.
 
 ### Not verified
-- **Live Supabase:** nothing has been run against the real project. The owner has not yet confirmed that `care_notes` / `ai_log` exist, has not deployed the `handoff-brief` Edge Function, and may not have set the Gemini secrets. **`supabase/shifts_setup.sql` has not been run.** Until it is, the calendar shows "The shift tables are not set up in Supabase yet" and the circle page's board shows the same message.
-- **Tested only with a mocked Supabase client** (headless Chromium, fake in-memory data): AI log/Handoff brief/Add note flows; calendar loading, volunteer, losing a race to another volunteer, release, create (incl. daily repeat, both slots, duplicates skipped, past date rejected), delete; circle-page on-duty (faked 9 AM and 11 PM clock) and volunteering board. JS was syntax-checked with `node --check`.
-- **Not tested at all:** the SQL itself (never executed), the PostgREST embeds (`circles(name)`, `profiles:assigned_to(full_name)`), the RPC calls against real functions, the Edge Function and Gemini, and every row level security rule (for example: a non-member cannot read shifts; a member cannot assign shifts to others; owners cannot create assigned shifts). Run the manual checks below before trusting it.
+- **Live Supabase:** `care-chat` is deployed (version 7, JWT verification enabled). Some read-only lookups have succeeded; Gemini reliability, database writes, migrations, and RLS still need verification. **`supabase/shifts_setup.sql` has not been confirmed as run.**
+- **Automated tests use synthetic/mocked data.** No live table rows were inspected during this verification.
+- **Not tested against the hosted project:** Gemini reliability, migration execution, PostgREST/RPC behavior, and live RLS. Review and test with synthetic accounts/data before trusting it.
 
 ### Manual checks to run after the SQL
 1. `select to_regclass('public.profiles'), to_regclass('public.shifts'), to_regprocedure('public.claim_shift(uuid)');` returns three non-null values.
@@ -142,5 +146,5 @@ Limit users to 5 active created circles with a `before insert` trigger on `circl
 - Slots are wall-clock (`slot_date` + `slot_time`), so they don't depend on the viewer's time zone, but "today", "Due now" and "Overdue" use the device's clock.
 - Medicines are never typed into a schedule: the Add medication dialog only lists active pharmacy items. Deactivating a medicine pauses its schedules and keeps all history (there is no delete).
 - Doses/stock are decimal (`numeric(10,2)`), so half tablets work.
-- Not built: low-stock / overdue notifications through the bell, medication history inside the handoff brief and AI log, editing a schedule (stop it and add a new one), a separate admin role.
+- Not built: low-stock / overdue notifications through the bell, medication history inside the handoff brief and AI log, editing a schedule in the Medication panel (owners can update schedules through confirmed Care Chat actions), a separate admin role.
 - Gotchas: `KalinRx` and `window.KalinMedication` are the only new globals. `#med-dialog`, `#item-dialog`, `#stock-dialog`, `#history-dialog` are registered in the `dashboard.css` dialog selectors. The Medication slot spans two grid columns (override in `pharmacy.css`, wrapped in `min-width: 901px` so the mobile layout in `circle.css` still wins).
