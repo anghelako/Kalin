@@ -9,29 +9,11 @@
   let owner = false;
   let items = [];
   let showInactive = false;
-  let statusFilter = 'all'; // 'all' | 'low' | 'out' | 'soon'
-  let searchQuery = '';
   let state = 'loading'; // 'loading' | 'ready'
 
   /* ---------- Page states ---------- */
 
-  function showLoading() {
-    const page = el('div', 'rx-page');
-    page.setAttribute('role', 'status');
-    page.setAttribute('aria-label', 'Loading pharmacy');
-    const head = el('div', 'kalin-skel kalin-skel-hero');
-    head.style.height = '104px';
-    const stats = el('div', 'rx-stats');
-    for (let i = 0; i < 4; i++) stats.appendChild(el('div', 'kalin-skel kalin-skel-stat'));
-    const grid = el('div', 'rx-grid');
-    for (let i = 0; i < 3; i++) grid.appendChild(el('div', 'kalin-skel kalin-skel-card'));
-    page.append(head, stats, grid);
-    root.replaceChildren(page);
-    root.setAttribute('aria-busy', 'true');
-  }
-
   function showMessage(title, text, withBack) {
-    root.removeAttribute('aria-busy');
     root.replaceChildren();
     const box = el('div', 'page-state');
     box.append(el('h2', '', title), el('p', '', text));
@@ -70,13 +52,8 @@
   }
 
   async function load() {
-    showLoading();
     const user = await window.kalinReady;
-    if (!user || !client) {
-      root.removeAttribute('aria-busy');
-      root.replaceChildren();
-      return;
-    }
+    if (!user || !client) return;
 
     if (!circleId) {
       return showMessage('No circle selected', 'Open the pharmacy from a circle’s Medication panel.', true);
@@ -108,7 +85,6 @@
     const fromList = new URLSearchParams(window.location.search).get('from') === 'list';
     back.href = fromList ? 'pharmacies.html' : 'circle.html?id=' + encodeURIComponent(circleId);
     back.querySelector('span').textContent = fromList ? 'All pharmacies' : 'Back to ' + Rx.possessive(circle.name);
-    back.hidden = false;
 
     await loadItems(false);
   }
@@ -121,14 +97,8 @@
     return (stock === 'out' ? 0 : stock === 'low' ? 1 : expiry === 'expired' ? 2 : expiry === 'soon' ? 3 : 4);
   }
 
-  function statTile(label, value, kind, filterKey) {
-    const tile = el('button', 'rx-stat rx-stat-btn' + (kind && value > 0 ? ' rx-stat-' + kind : ''));
-    tile.type = 'button';
-    tile.setAttribute('aria-pressed', String(statusFilter === filterKey));
-    tile.addEventListener('click', () => {
-      statusFilter = (filterKey !== 'all' && statusFilter === filterKey) ? 'all' : filterKey;
-      render();
-    });
+  function statTile(label, value, kind) {
+    const tile = el('div', 'rx-stat' + (kind && value > 0 ? ' rx-stat-' + kind : ''));
     tile.append(el('strong', '', String(value)), el('span', '', label));
     return tile;
   }
@@ -163,79 +133,19 @@
     const active = items.filter(item => item.is_active);
     const stats = el('div', 'rx-stats');
     stats.append(
-      statTile('Active medicines', active.length, '', 'all'),
-      statTile('Low stock', active.filter(i => Rx.stockState(i) === 'low').length, 'low', 'low'),
-      statTile('Out of stock', active.filter(i => Rx.stockState(i) === 'out').length, 'out', 'out'),
-      statTile('Expiring or expired', active.filter(i => Rx.expiryState(i)).length, 'soon', 'soon')
+      statTile('Active medicines', active.length),
+      statTile('Low stock', active.filter(i => Rx.stockState(i) === 'low').length, 'low'),
+      statTile('Out of stock', active.filter(i => Rx.stockState(i) === 'out').length, 'out'),
+      statTile('Expiring or expired', active.filter(i => Rx.expiryState(i)).length, 'soon')
     );
     return stats;
   }
 
-  function matchesFilter(item) {
-    if (!item.is_active && !showInactive) return false;
-    if (statusFilter === 'low' && Rx.stockState(item) !== 'low') return false;
-    if (statusFilter === 'out' && Rx.stockState(item) !== 'out') return false;
-    if (statusFilter === 'soon' && !Rx.expiryState(item)) return false;
-    if (searchQuery) {
-      const haystack = [item.name, item.strength, Rx.formLabel(item.form), item.notes]
-        .filter(Boolean).join(' ').toLowerCase();
-      if (!haystack.includes(searchQuery)) return false;
-    }
-    return true;
-  }
-
-  function renderGridInto(container) {
-    const visible = items
-      .filter(matchesFilter)
-      .sort((a, b) =>
-        Number(!a.is_active) - Number(!b.is_active) ||
-        needsAttention(a) - needsAttention(b) ||
-        a.name.localeCompare(b.name)
-      );
-
-    container.replaceChildren();
-    if (!visible.length) {
-      const empty = el('div', 'page-state');
-      empty.append(
-        el('h2', '', 'No matching medicines'),
-        el('p', '', 'Try clearing the search or filter to see the rest of the pharmacy.')
-      );
-      const reset = el('button', 'btn-ghost small', 'Show all');
-      reset.type = 'button';
-      reset.addEventListener('click', () => {
-        statusFilter = 'all';
-        searchQuery = '';
-        render();
-      });
-      empty.appendChild(reset);
-      container.appendChild(empty);
-      return;
-    }
-
-    const grid = el('div', 'rx-grid');
-    visible.forEach(item => grid.appendChild(itemCard(item)));
-    container.appendChild(grid);
-  }
-
-  function toolbar(gridHost) {
+  function toolbar() {
     const bar = el('div', 'rx-toolbar');
     const inactiveCount = items.filter(item => !item.is_active).length;
 
     bar.appendChild(el('h2', 'rx-section-title', 'Medicines'));
-
-    const controls = el('div', 'rx-toolbar-controls');
-
-    const search = document.createElement('input');
-    search.type = 'search';
-    search.className = 'rx-search';
-    search.placeholder = 'Search medicines…';
-    search.setAttribute('aria-label', 'Search medicines');
-    search.value = searchQuery;
-    search.addEventListener('input', () => {
-      searchQuery = search.value.trim().toLowerCase();
-      renderGridInto(gridHost);
-    });
-    controls.appendChild(search);
 
     if (inactiveCount) {
       const label = el('label', 'rx-toggle');
@@ -244,37 +154,17 @@
       box.checked = showInactive;
       box.addEventListener('change', () => {
         showInactive = box.checked;
-        renderGridInto(gridHost);
+        render();
       });
       label.append(box, el('span', '', 'Show inactive (' + inactiveCount + ')'));
-      controls.appendChild(label);
+      bar.appendChild(label);
     }
-
-    bar.appendChild(controls);
     return bar;
   }
 
-  const ICON_HISTORY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>';
-  const ICON_STOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/></svg>';
-  const ICON_EDIT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>';
-  const ICON_DEACTIVATE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9v6M15 9v6"/></svg>';
-  const ICON_REACTIVATE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>';
-
-  function actionButton(label, icon, onClick, kind) {
-    const button = el('button', 'btn-ghost small rx-icon-btn' + (kind ? ' ' + kind : ''));
+  function actionButton(label, onClick, kind) {
+    const button = el('button', 'btn-ghost small' + (kind ? ' ' + kind : ''), label);
     button.type = 'button';
-    button.title = label;
-    button.setAttribute('aria-label', label);
-    button.innerHTML = icon;
-    button.addEventListener('click', onClick);
-    return button;
-  }
-
-  function labeledActionButton(label, icon, onClick, classes) {
-    const button = el('button', classes);
-    button.type = 'button';
-    button.innerHTML = icon;
-    button.appendChild(el('span', '', label));
     button.addEventListener('click', onClick);
     return button;
   }
@@ -309,22 +199,13 @@
     if (item.notes) card.appendChild(el('p', 'rx-notes', item.notes));
 
     const actions = el('div', 'rx-card-actions');
+    actions.appendChild(actionButton('History', () => openHistory(item)));
     if (owner) {
-      actions.appendChild(labeledActionButton('Adjust stock', ICON_STOCK, () => openStock(item), 'btn-solid small rx-primary-action'));
-      const secondary = el('div', 'rx-secondary-actions');
-      secondary.append(
-        actionButton('History', ICON_HISTORY, () => openHistory(item)),
-        actionButton('Edit', ICON_EDIT, () => openItemDialog(item)),
-        actionButton(
-          item.is_active ? 'Deactivate' : 'Reactivate',
-          item.is_active ? ICON_DEACTIVATE : ICON_REACTIVATE,
-          () => toggleActive(item),
-          item.is_active ? 'rx-icon-danger' : ''
-        )
+      actions.append(
+        actionButton('Adjust stock', () => openStock(item)),
+        actionButton('Edit', () => openItemDialog(item)),
+        actionButton(item.is_active ? 'Deactivate' : 'Reactivate', () => toggleActive(item))
       );
-      actions.appendChild(secondary);
-    } else {
-      actions.appendChild(labeledActionButton('History', ICON_HISTORY, () => openHistory(item), 'btn-ghost small rx-primary-action'));
     }
     card.appendChild(actions);
     return card;
@@ -332,7 +213,6 @@
 
   function render() {
     if (state !== 'ready') return;
-    root.removeAttribute('aria-busy');
 
     const page = el('div', 'rx-page');
     page.append(headerCard());
@@ -356,9 +236,19 @@
       return;
     }
 
-    const gridHost = el('div');
-    renderGridInto(gridHost);
-    page.append(statsRow(), toolbar(gridHost), gridHost);
+    page.append(statsRow(), toolbar());
+
+    const visible = items
+      .filter(item => item.is_active || showInactive)
+      .sort((a, b) =>
+        Number(!a.is_active) - Number(!b.is_active) ||
+        needsAttention(a) - needsAttention(b) ||
+        a.name.localeCompare(b.name)
+      );
+
+    const grid = el('div', 'rx-grid');
+    visible.forEach(item => grid.appendChild(itemCard(item)));
+    page.appendChild(grid);
 
     root.replaceChildren(page);
   }
@@ -368,13 +258,10 @@
   async function toggleActive(item) {
     const next = !item.is_active;
     if (!next) {
-      const ok = await KalinConfirm.ask({
-        title: 'Deactivate ' + Rx.medicineName(item) + '?',
-        message: 'It will be hidden from new schedules and its existing schedules will pause. ' +
-          'All history is kept, and you can reactivate it any time.',
-        confirmLabel: 'Deactivate',
-        tone: 'warning'
-      });
+      const ok = window.confirm(
+        'Deactivate ' + Rx.medicineName(item) + '? It will be hidden from new schedules and its existing schedules will pause. ' +
+        'All history is kept, and you can reactivate it any time.'
+      );
       if (!ok) return;
     }
 
@@ -386,10 +273,7 @@
 
     if (error || !data || !data.length) {
       console.error('Could not update medicine:', error);
-      await KalinConfirm.notice({
-        title: 'Couldn’t update the medicine',
-        message: error ? Rx.friendly(error) : 'Only the circle owner can do that.'
-      });
+      window.alert(error ? Rx.friendly(error) : 'Only the circle owner can do that.');
       return;
     }
     await loadItems(true);

@@ -245,7 +245,6 @@
     ];
     const count = links.length;
     notificationDot.hidden = !count;
-    window.kalinShellCache?.update({ hasNotif: count > 0 });
     bell.setAttribute('aria-label', count ? 'Notifications (' + count + ' active)' : 'Notifications');
     notificationFeed.replaceChildren(...links);
     if (incomplete) {
@@ -318,10 +317,7 @@
   const activityMore = byId('home-activity-more');
   const activityCollapse = byId('home-activity-collapse');
   const activityBody = byId('home-activity-body');
-  const activityDialog = byId('activity-dialog');
-  const activityModalBody = byId('activity-modal-body');
-  const activityClose = byId('activity-close');
-  const activityDone = byId('activity-done');
+  let activityExpanded = false;
   let phoneActivityOpen = false;
   let activityRows = [];
   let snapshot;
@@ -396,10 +392,8 @@
       return row;
     });
     for (const request of data.pending) {
-      const row = el('div', 'home-circle-row home-circle-pending');
-      const mark = el('span', 'home-dot home-dot-pending');
-      mark.setAttribute('aria-hidden', 'true');
-      row.append(mark, rowText(request.circle_name, 'Request sent'), el('span', 'tag-wait', 'Waiting for approval'));
+      const row = pendingCard(request);
+      row.classList.add('home-circle-pending');
       rows.push(row);
     }
     grid.replaceChildren(...(rows.length ? rows : [empty('No circles yet')]));
@@ -411,23 +405,20 @@
     activityCollapse.setAttribute('aria-expanded', String(phoneActivityOpen));
   }
 
-  function activityRow({ circle, text, stamp }) {
-    const row = el('div', 'home-activity-row');
-    const label = el('span', 'home-row-text', text + ' · ' + circle.name);
-    label.title = label.textContent;
-    const time = el('time', 'home-row-meta', activityDate.format(new Date(stamp)));
-    time.dateTime = stamp;
-    row.append(dot(circle), label, time);
-    return row;
-  }
-
   function activityList() {
-    activityBody.replaceChildren(...activityRows.slice(0, 3).map(activityRow));
+    activityBody.replaceChildren(...activityRows.slice(0, activityExpanded ? 10 : 3).map(({ circle, text, stamp }) => {
+      const row = el('div', 'home-activity-row');
+      const label = el('span', 'home-row-text', text + ' · ' + circle.name);
+      label.title = label.textContent;
+      const time = el('time', 'home-row-meta', activityDate.format(new Date(stamp)));
+      time.dateTime = stamp;
+      row.append(dot(circle), label, time);
+      return row;
+    }));
     if (!activityRows.length) activityBody.appendChild(empty('No recent activity'));
     activityMore.hidden = activityRows.length <= 3;
-    if (activityDialog?.open && activityModalBody) {
-      activityModalBody.replaceChildren(...activityRows.map(activityRow));
-    }
+    activityMore.textContent = activityExpanded ? 'Show less' : 'Show more';
+    activityMore.setAttribute('aria-expanded', String(activityExpanded));
   }
 
   function renderActivity(data, [notes, doses, tasks]) {
@@ -436,19 +427,13 @@
       ...doses.map(dose => [dose.circle_id, dose.taken_by_name ? dose.taken_by_name + ' recorded a dose' : 'Dose taken', dose.taken_at]),
       ...tasks.map(task => [task.circle_id, 'Task added', task.created_at])
     ].map(([id, text, stamp]) => ({ circle: data.membership.get(id), text, stamp }))
-      .sort((a, b) => Date.parse(b.stamp) - Date.parse(a.stamp)).slice(0, 30);
+      .sort((a, b) => Date.parse(b.stamp) - Date.parse(a.stamp)).slice(0, 10);
     activityList();
   }
 
   activityMore.addEventListener('click', () => {
-    if (!activityDialog || !activityModalBody) return;
-    activityModalBody.replaceChildren(...activityRows.map(activityRow));
-    activityDialog.showModal();
-  });
-  activityClose?.addEventListener('click', () => activityDialog.close());
-  activityDone?.addEventListener('click', () => activityDialog.close());
-  activityDialog?.addEventListener('click', event => {
-    if (event.target === activityDialog) activityDialog.close();
+    activityExpanded = !activityExpanded;
+    activityList();
   });
   activityCollapse.addEventListener('click', () => {
     phoneActivityOpen = !phoneActivityOpen;
@@ -558,7 +543,6 @@
   const briefAction = byId('home-brief-action');
   const briefUpdated = byId('home-brief-updated');
   const briefCard = briefBody.closest('.home-brief');
-  briefCard.querySelector('.home-brief-note')?.remove();
 
   function briefState(message, { busy = false, updated } = {}) {
     briefBody.textContent = message;

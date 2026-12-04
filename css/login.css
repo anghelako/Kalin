@@ -179,59 +179,6 @@ body {
   }
 }
 
-.auth-theme-toggle {
-  position: absolute;
-  top: 16px;
-  right: 20px;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  padding: 0;
-  border: 1px solid rgba(100, 112, 138, .24);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, .72);
-  color: #26324a;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 4px 14px rgba(8, 18, 36, .12);
-  -webkit-backdrop-filter: blur(12px) saturate(1.3);
-  backdrop-filter: blur(12px) saturate(1.3);
-  cursor: pointer;
-  transition: transform .15s, background .15s, box-shadow .15s;
-
-  & svg {
-    width: 19px;
-    height: 19px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  &:hover {
-    transform: translateY(-1px);
-    background: rgba(255, 255, 255, .92);
-    box-shadow: inset 0 1px 0 #fff, 0 6px 18px rgba(8, 18, 36, .16);
-  }
-
-  &:active {
-    transform: scale(.96);
-  }
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 .form-wrap {
   flex: 1;
   display: flex;
@@ -778,15 +725,6 @@ body:has(#info-dialog[open]) {
   .panel {
     padding-top: 20px;
     overflow: visible;
-  }
-
-  .auth-panel {
-    padding-top: 68px;
-  }
-
-  .auth-theme-toggle {
-    top: 14px;
-    right: 18px;
   }
 }
 

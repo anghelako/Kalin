@@ -507,7 +507,6 @@ body.app {
 
 #circle-dialog,
 #edit-dialog,
-#brief-dialog,
 #note-dialog,
 #todo-dialog,
 #shift-dialog,
@@ -516,8 +515,7 @@ body.app {
 #med-dialog,
 #item-dialog,
 #stock-dialog,
-#history-dialog,
-#activity-dialog {
+#history-dialog {
   width: min(460px, calc(100% - 32px));
   max-height: min(640px, calc(100dvh - 48px));
   margin: auto;
@@ -543,17 +541,13 @@ body.app {
 
 #circle-form,
 #edit-form,
-#brief-form,
 #note-form,
 #todo-form,
 #shift-form,
-#shift-edit-form,
-#shift-clear-form,
 #med-form,
 #item-form,
 #stock-form,
-#history-form,
-#activity-form {
+#history-form {
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -574,7 +568,6 @@ body.app {
 
 #circle-dialog .dlg-foot,
 #edit-dialog .dlg-foot,
-#brief-dialog .dlg-foot,
 #note-dialog .dlg-foot,
 #todo-dialog .dlg-foot,
 #shift-dialog .dlg-foot,
@@ -583,8 +576,7 @@ body.app {
 #med-dialog .dlg-foot,
 #item-dialog .dlg-foot,
 #stock-dialog .dlg-foot,
-#history-dialog .dlg-foot,
-#activity-dialog .dlg-foot {
+#history-dialog .dlg-foot {
   gap: 10px;
 }
 
@@ -685,7 +677,6 @@ body.app {
 
   #circle-dialog .dlg-foot,
   #edit-dialog .dlg-foot,
-  #brief-dialog .dlg-foot,
   #note-dialog .dlg-foot,
   #todo-dialog .dlg-foot,
   #shift-dialog .dlg-foot,
@@ -1046,56 +1037,25 @@ body.app {
 }
 
 .join-sent {
-  display: grid;
-  justify-items: center;
-  padding: 22px 12px 26px;
+  padding: 10px 0 18px;
   text-align: center;
 
   & .state-icon {
-    width: 64px;
-    height: 64px;
-    margin: 0 0 20px;
-    border-radius: 50%;
-    box-shadow: 0 0 0 8px rgba(168, 240, 220, .18);
-
-    & svg {
-      width: 30px;
-      height: 30px;
-      stroke-width: 2.2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-  }
-
-  &:not([hidden]) .state-icon {
-    animation: join-sent-pop .5s cubic-bezier(.22, 1, .36, 1) both;
+    margin-bottom: 12px;
   }
 }
 
-/* .dlg-body p sets its own margins, so these need the extra class to win */
-.dlg-body .sent-title {
-  margin: 0;
+.sent-title {
   color: var(--ink);
-  font: 800 22px/1.25 var(--display);
-  letter-spacing: -.015em;
+  font: 700 17px/1.3 var(--display);
 }
 
-.dlg-body .sent-text {
-  max-width: 31ch;
-  margin: 10px auto 0;
+.sent-text {
+  max-width: 340px;
+  margin: 6px auto 0;
   color: var(--muted);
-  font-size: 14.5px;
-  line-height: 1.6;
-  text-wrap: balance;
-}
-
-@keyframes join-sent-pop {
-  from { opacity: 0; transform: scale(.7); }
-  to { opacity: 1; transform: none; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .join-sent:not([hidden]) .state-icon { animation: none; }
+  font-size: 14px;
+  line-height: 1.55;
 }
 
 @media (max-width: 560px) {

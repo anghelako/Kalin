@@ -16,17 +16,3 @@ function createKalinClient(storage = window.localStorage) {
     auth: { storage, persistSession: true, autoRefreshToken: true }
   });
 }
-
-async function signOutKalinClients(clients) {
-  let failure = null;
-  for (const candidate of clients) {
-    if (!candidate) continue;
-    try {
-      const { error } = await candidate.auth.signOut({ scope: 'local' });
-      if (error && !failure) failure = error;
-    } catch (error) {
-      if (!failure) failure = error;
-    }
-  }
-  if (failure) throw failure;
-}

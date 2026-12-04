@@ -26,6 +26,7 @@ const ERRORS = {
   provider_busy: [429, 'The AI service is busy. Try again later.'],
   provider_unavailable: [503, 'The AI service is unavailable. Try again later.'],
   timeout: [504, 'The AI service took too long. Try again later.'],
+  draft_incomplete: [502, 'Gemini reached its output limit. No draft was saved.'],
   unsafe_output: [502, 'The draft could not be shown safely. Review the care notes instead.'],
   save_failed: [500, 'Couldn’t save the draft. Try again later.'],
   service_unavailable: [503, 'AI is unavailable for this deployment.']
@@ -113,6 +114,8 @@ async function providerDraft({ key, model, fetchGemini, notes, kind }) {
   const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
   try {
     const thinkingConfig = /^gemini-2\.5-flash(?:-lite)?$/.test(model) ? { thinkingBudget: 0 } : undefined;
+    // Flash-Lite 3.5 can use part of the output budget for reasoning.
+    const maxOutputTokens = model === 'gemini-3.5-flash-lite' ? 1024 : MAX_OUTPUT_TOKENS;
     const response = await fetchGemini(url, {
       method: 'POST',
       redirect: 'error',
@@ -121,12 +124,13 @@ async function providerDraft({ key, model, fetchGemini, notes, kind }) {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM + ' ' + TASKS[kind] }] },
         contents: [{ role: 'user', parts: [{ text: JSON.stringify(notes) }] }],
-        generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS, temperature: 0.2, thinkingConfig }
+        generationConfig: { maxOutputTokens, temperature: 0.2, thinkingConfig }
       })
     });
     if (response.status === 429) return { code: 'provider_busy' };
     if (!response.ok) return { code: 'provider_unavailable' };
     const candidate = (await response.json()).candidates?.[0];
+    if (candidate?.finishReason === 'MAX_TOKENS') return { code: 'draft_incomplete' };
     const text = candidate?.content?.parts?.filter(part => !part.thought && typeof part.text === 'string')
       .map(part => part.text).join('').trim();
     if (candidate?.finishReason !== 'STOP' || !text || containsMedicationInstruction(text)) return { code: 'unsafe_output' };

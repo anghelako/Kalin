@@ -106,8 +106,8 @@
     const isOwner = (circle.circle_members || []).some(member => member.user_id === userId && member.role === 'owner');
     const summary = el('p', 'widget-sub');
     const add = button('Add task', 'btn-solid small');
-    const status = el('p', 'ai-status');
-    const content = el('div', 'ai-list');
+    const status = el('p', 'panel-status');
+    const content = el('div', 'panel-content');
     let tasks = [];
     let doneKeys = new Set();
     let selectedFilter = 'Today';
@@ -162,7 +162,6 @@
     function setStatus(message, isError = false) {
       status.textContent = message;
       status.classList.toggle('is-error', isError);
-      if (message && !isError) window.KalinToast?.show(message);
     }
 
     function render() {
@@ -261,15 +260,8 @@
       if (isOwner || task.created_by === userId) {
         const remove = button('Delete', 'btn-ghost small todo-delete');
         remove.setAttribute('aria-label', 'Delete ' + task.title);
-        remove.addEventListener('click', async () => {
-          const ok = await KalinConfirm.ask({
-            title: 'Delete “' + task.title + '”?',
-            message: (task.frequency || 'once') === 'once'
-              ? 'This can’t be undone.'
-              : 'It will stop repeating, and its history of ticked times is removed too. This can’t be undone.',
-            confirmLabel: 'Delete task'
-          });
-          if (ok) changeTask(task, null, '.todo-delete');
+        remove.addEventListener('click', () => {
+          if (window.confirm('Delete “' + task.title + '”?')) changeTask(task, null, '.todo-delete');
         });
         actions.appendChild(remove);
       }
@@ -470,9 +462,6 @@
       titleInput.focus();
     }
 
-    document.addEventListener('kalin:tasks-changed', event => {
-      if (event.detail?.circleId === circle.id) load();
-    });
     load();
   }
 

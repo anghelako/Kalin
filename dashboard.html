@@ -14,9 +14,7 @@
 <link rel="stylesheet" href="css/dark.css">
 <link rel="stylesheet" href="css/app-glass.css">
 <link rel="stylesheet" href="css/app-motion.css">
-<link rel="stylesheet" href="css/confirm.css">
 <script src="js/theme.js"></script>
-<script src="js/confirm.js"></script>
 <script defer blocking="render" src="js/motion.js"></script>
 </head>
 <body class="app app-v2">
@@ -39,7 +37,7 @@
       <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
       <span>Calendar</span>
     </a>
-    <a class="nav-item" href="pharmacies.html">
+    <a class="nav-item" role="link" aria-disabled="true">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="5"/><path d="M12 8v8m-4-4h8"/></svg>
       <span>Pharmacy</span>
     </a>
@@ -98,7 +96,6 @@
           <time id="home-brief-updated" hidden></time>
         </div>
         <p id="home-brief-body" role="status">Loading brief…</p>
-        <p class="home-brief-note">AI-generated draft. Not medical advice.</p>
       </div>
       <button type="button" class="btn-ghost small home-brief-action" id="home-brief-action" disabled>
         Generate
@@ -122,12 +119,7 @@
     
           <div class="request-list" id="request-list"></div>
         </section>
-        <div id="home-attention-body" aria-live="polite">
-          <div class="kalin-skel-stack" aria-hidden="true">
-            <div class="kalin-skel kalin-skel-row"></div>
-            <div class="kalin-skel kalin-skel-row"></div>
-          </div>
-        </div>
+        <div id="home-attention-body" aria-live="polite"><p class="home-empty">Loading…</p></div>
       </section>
 
       <section class="home-card" aria-labelledby="home-progress-title">
@@ -142,11 +134,7 @@
             <div id="home-progress-options" class="home-filter-options" role="group" aria-label="Filter progress" hidden></div>
           </div>
         </header>
-        <div id="home-progress-body" aria-live="polite">
-          <div class="kalin-skel-stack" aria-hidden="true">
-            <div class="kalin-skel kalin-skel-stat"></div>
-          </div>
-        </div>
+        <div id="home-progress-body" aria-live="polite"><p class="home-empty">Loading…</p></div>
       </section>
     </div>
 
@@ -156,12 +144,7 @@
           <h2 id="home-shifts-title">My next shifts</h2>
           <a class="btn-ghost small link-btn" href="calendar.html">Calendar</a>
         </header>
-        <div id="home-shifts-body" aria-live="polite">
-          <div class="kalin-skel-stack" aria-hidden="true">
-            <div class="kalin-skel kalin-skel-row"></div>
-            <div class="kalin-skel kalin-skel-row"></div>
-          </div>
-        </div>
+        <div id="home-shifts-body" aria-live="polite"><p class="home-empty">Loading…</p></div>
       </section>
 
       <section class="widget home-card" id="circles" aria-labelledby="circles-title">
@@ -174,12 +157,7 @@
             <span class="widget-count" id="widget-count" hidden>0</span>
           </div>
         </header>
-        <div class="circle-grid" id="circle-grid" aria-live="polite">
-          <div class="kalin-skel-stack" aria-hidden="true">
-            <div class="kalin-skel kalin-skel-row"></div>
-            <div class="kalin-skel kalin-skel-row"></div>
-          </div>
-        </div>
+        <div class="circle-grid" id="circle-grid" aria-live="polite"></div>
       </section>
 
       <section class="home-card" aria-labelledby="home-activity-title">
@@ -189,14 +167,9 @@
                   aria-controls="home-activity-panel" aria-expanded="false">Show</button>
         </header>
         <div id="home-activity-panel">
-          <div id="home-activity-body" aria-live="polite">
-            <div class="kalin-skel-stack" aria-hidden="true">
-              <div class="kalin-skel kalin-skel-row"></div>
-              <div class="kalin-skel kalin-skel-row"></div>
-            </div>
-          </div>
+          <div id="home-activity-body" aria-live="polite"><p class="home-empty">Loading…</p></div>
           <button type="button" class="btn-ghost small" id="home-activity-more"
-                  aria-haspopup="dialog" aria-controls="activity-dialog" hidden>Show more</button>
+                  aria-controls="home-activity-body" aria-expanded="false" hidden>Show more</button>
         </div>
       </section>
     </div>
@@ -274,28 +247,6 @@
     <div class="dlg-foot">
       <button type="button" class="btn-ghost" id="circle-cancel">Cancel</button>
       <button type="submit" class="btn-solid" id="circle-save">Create circle</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="activity-dialog" aria-labelledby="activity-dialog-title">
-  <form id="activity-form" method="dialog">
-    <div class="dlg-head">
-      <div>
-        <span class="dlg-eyebrow">Activity</span>
-        <h3 id="activity-dialog-title">Recent activity</h3>
-      </div>
-      <button type="button" class="dlg-close" id="activity-close" aria-label="Close">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </button>
-    </div>
-
-    <div class="dlg-body">
-      <div id="activity-modal-body" class="home-activity-modal-list" aria-live="polite"></div>
-    </div>
-
-    <div class="dlg-foot">
-      <button type="button" class="btn-solid" id="activity-done">Close</button>
     </div>
   </form>
 </dialog>

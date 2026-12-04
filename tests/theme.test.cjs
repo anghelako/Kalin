@@ -4,7 +4,7 @@ const path = require('node:path');
 const { test } = require('node:test');
 const vm = require('node:vm');
 
-function setup({ osDark = false, stored = null, existingButton = false } = {}) {
+function setup({ osDark = false, stored = null } = {}) {
   const store = new Map(stored ? [['kalin-theme', stored]] : []);
   const root = { dataset: {} };
   const listeners = {};
@@ -19,7 +19,7 @@ function setup({ osDark = false, stored = null, existingButton = false } = {}) {
     document: {
       documentElement: root,
       readyState: 'complete',
-      getElementById: id => (id === 'profile-actions' ? menu : id === 'theme-toggle' && (existingButton || menu.children[0]) ? toggle : null),
+      getElementById: id => (id === 'profile-actions' ? menu : id === 'theme-toggle' && menu.children[0] ? toggle : null),
       createElement: () => toggle,
       addEventListener() {}
     },
@@ -53,35 +53,4 @@ test('the profile menu button switches and remembers the theme', () => {
   app.toggle.listeners.click();
   assert.equal(app.root.dataset.theme, 'light');
   assert.equal(app.store.get('kalin-theme'), 'light');
-});
-
-test('the login theme button switches and remembers the theme', () => {
-  const app = setup({ osDark: true, existingButton: true });
-  assert.equal(app.menu.children.length, 0, 'login button is already present in the markup');
-  assert.equal(app.toggle.label.textContent, 'Light mode');
-  app.toggle.listeners.click();
-  assert.equal(app.root.dataset.theme, 'light');
-  assert.equal(app.store.get('kalin-theme'), 'light');
-  assert.equal(app.toggle.attributes['aria-label'], 'Switch to dark mode');
-});
-
-test('the login theme button stays in the panel on small screens', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'login.html'), 'utf8');
-  const styles = fs.readFileSync(path.join(__dirname, '..', 'css', 'login.css'), 'utf8');
-  assert.match(html, /class="auth-theme-toggle"[^>]*id="theme-toggle"/);
-  assert.match(styles, /@media \(max-width: 860px\)[\s\S]*?\.auth-panel\s*\{[\s\S]*?padding-top: 68px;[\s\S]*?\.auth-theme-toggle/);
-});
-
-test('dark mode keeps the login branding panel dark', () => {
-  const styles = fs.readFileSync(path.join(__dirname, '..', 'css', 'dark.css'), 'utf8');
-  assert.match(styles,
-    /html\[data-theme="dark"\] body:not\(\.app\) \.brand\s*\{[\s\S]*?linear-gradient\(160deg, #14233f, #0b1120 55%, #050b18\)/);
-});
-
-test('dark mode gives the login panel a liquid-glass surface', () => {
-  const styles = fs.readFileSync(path.join(__dirname, '..', 'css', 'dark.css'), 'utf8');
-  assert.match(styles,
-    /html\[data-theme="dark"\] body:not\(\.app\) \.panel\s*\{[\s\S]*?backdrop-filter: blur\(18px\) saturate\(1\.35\);/);
-  assert.match(styles,
-    /prefers-reduced-transparency: reduce[\s\S]*?\.panel\s*\{[\s\S]*?background-image:\s*[\s\S]*?backdrop-filter: none;/);
 });

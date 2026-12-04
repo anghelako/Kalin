@@ -43,15 +43,8 @@
   }
 
   function addButton() {
-    const existing = document.getElementById('theme-toggle');
-    if (existing) {
-      existing.addEventListener('click', () => set(root.dataset.theme === 'dark' ? 'light' : 'dark'));
-      syncButton();
-      return;
-    }
-
     const menu = document.getElementById('profile-actions');
-    if (!menu) return;
+    if (!menu || document.getElementById('theme-toggle')) return;
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'nav-item';

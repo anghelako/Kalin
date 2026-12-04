@@ -1,30 +1,12 @@
 /* Kalin shared app bootstrap: resolves the active Supabase session for every app page. */
 let client = null;
 let currentUser = null;
-let authClients = [];
 
 async function signOut() {
-  window.kalinShellCache?.clear();
-  if (signOutButton) {
-    signOutButton.disabled = true;
-    const label = signOutButton.querySelector('span');
-    if (label) label.textContent = 'Signing out…';
-  }
   try {
-    await signOutKalinClients(authClients);
+    if (client) await client.auth.signOut();
+  } finally {
     window.location.replace('login.html');
-  } catch (error) {
-    console.error('Kalin sign out failed:', error);
-    if (signOutButton) {
-      signOutButton.disabled = false;
-      signOutButton.setAttribute('aria-label', 'Sign out failed. Try again.');
-      const label = signOutButton.querySelector('span');
-      if (label) label.textContent = 'Sign out failed — retry';
-    }
-    const status = document.getElementById('app-error');
-    if (status) {
-      status.textContent = 'We could not sign you out. Please try again.';
-    }
   }
 }
 
@@ -32,7 +14,6 @@ function showUser(user) {
   const meta = user.user_metadata || {};
   const full = meta.full_name?.trim() || meta.name?.trim() || 'Member';
   const first = full.split(/\s+/)[0];
-  const initial = first.charAt(0).toUpperCase();
   const nameEl = document.getElementById('first-name');
   const initialEl = document.getElementById('avatar-initial');
   const profileName = document.querySelector('[data-profile-name]');
@@ -41,10 +22,9 @@ function showUser(user) {
     profileName.parentElement.setAttribute('aria-label', 'Profile, ' + first);
   }
   if (nameEl) nameEl.textContent = first;
-  if (initialEl) initialEl.textContent = initial;
+  if (initialEl) initialEl.textContent = first.charAt(0).toUpperCase();
   const emailEl = document.getElementById('profile-email');
   if (emailEl) emailEl.textContent = user.email || '';
-  window.kalinShellCache?.update({ first, initial });
 }
 
 /* Calendar and other pages wait for this promise instead of racing the session check. */
@@ -52,18 +32,15 @@ window.kalinReady = (async function bootstrapKalin() {
   try {
     for (const storage of [window.localStorage, window.sessionStorage]) {
       const candidate = createKalinClient(storage);
-      authClients.push(candidate);
       const { data, error } = await candidate.auth.getSession();
       if (error) throw error;
-      if (data.session && !client) {
+      if (data.session) {
         client = candidate;
         currentUser = data.session.user;
+        KalinTime.syncClock(client);
+        showUser(currentUser);
+        return currentUser;
       }
-    }
-    if (client) {
-      KalinTime.syncClock(client);
-      showUser(currentUser);
-      return currentUser;
     }
     window.location.replace('login.html');
     return null;
@@ -206,7 +183,6 @@ function codeChip(circle) {
     }
     label.textContent = 'Copied!';
     chip.classList.add('copied');
-    window.KalinToast?.show('Invite code copied.');
     setTimeout(() => {
       label.textContent = code;
       chip.classList.remove('copied');
@@ -226,22 +202,19 @@ function buildCirclesDrawer() {
   const rail = document.querySelector('.side');
   if (!rail) return;
 
-  let group = document.getElementById('circles-nav');
-  if (!group) {
-    group = el('div', 'nav-group');
-    group.id = 'circles-nav';
-    group.innerHTML = `
-      <div class="circle-drawer" id="circles-drawer">
-        <ul class="circle-list" id="circle-list-items"></ul>
-      </div>
-      <button type="button" class="nav-item nav-toggle" id="circles-toggle"
-              aria-haspopup="dialog" aria-controls="circle-dialog" title="Create circle"
-              aria-label="Create circle">
-        ${ICON_PLUS}
-        <span>Create circle</span>
-      </button>`;
-    rail.prepend(group);
-  }
+  const group = el('div', 'nav-group');
+  group.id = 'circles-nav';
+  group.innerHTML = `
+    <div class="circle-drawer" id="circles-drawer">
+      <ul class="circle-list" id="circle-list-items"></ul>
+    </div>
+    <button type="button" class="nav-item nav-toggle" id="circles-toggle"
+            aria-haspopup="dialog" aria-controls="circle-dialog" title="Create circle"
+            aria-label="Create circle">
+      ${ICON_PLUS}
+      <span>Create circle</span>
+    </button>`;
+  rail.prepend(group);
   group.querySelector('.nav-toggle').addEventListener('click', () => openCircleDialog('create'));
 }
 
@@ -251,17 +224,12 @@ function renderDrawer() {
   const list = document.getElementById('circle-list-items');
   if (!list) return;
 
-  if (circlesState === 'loading' && list.querySelector('.circle-link')) return;
-
   list.replaceChildren();
 
   if (circlesState !== 'ready') {
     list.appendChild(el('li', 'circle-note', circlesState === 'loading' ? 'Loading…' : 'Couldn’t load circles'));
     return;
   }
-  window.kalinShellCache?.update({
-    circles: circles.map(circle => ({ id: circle.id, name: circle.name, color: colorFor(circle) }))
-  });
   if (!circles.length) {
     list.appendChild(el('li', 'circle-note', 'No active circles yet'));
     return;
@@ -620,9 +588,6 @@ function syncCircleFooter() {
   document.getElementById('circle-cancel').textContent = sent ? 'Done' : 'Cancel';
   document.getElementById('join-entry').hidden = sent;
   document.getElementById('join-sent').hidden = !sent;
-  // Create / Join tabs make no sense once the request is on its way
-  const tabs = document.getElementById('circle-dialog')?.querySelector('.seg');
-  if (tabs) tabs.hidden = sent;
 }
 
 function setCircleTab(tab) {
