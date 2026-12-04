@@ -12,36 +12,64 @@
   <img src="https://img.shields.io/badge/License-All_rights_reserved-555555?style=flat" alt="All rights reserved">
 </p>
 <p align="center">
-  <a href="#features">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#getting-started">Getting started</a> · <a href="#security-and-privacy">Security</a> · <a href="#status-and-roadmap">Roadmap</a>
+  <a href="#features">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#getting-started">Getting started</a> · <a href="#security-and-privacy">Security</a> · <a href="#status-and-roadmap">Roadmap</a> · <a href="#creators">Creators</a>
 </p>
 
-Kalin helps families and caregivers coordinate care for one person through a care circle. It brings together shifts, medication, inventory, tasks and notes in static browser pages. This is a prototype; checked-in policies and local tests do not establish that a hosted deployment is correctly configured.
+<p align="center">Kalin helps families and caregivers coordinate care for one person through a care circle. It brings together shifts, medication, inventory, tasks and notes in static browser pages. This is a prototype; checked-in policies and local tests do not establish that a hosted deployment is correctly configured.</p>
 
 > [!WARNING]
 > Do not store sensitive care data until access rules have been independently reviewed and tested. Evaluate changes in a separately authorized environment with synthetic data.
 
+<div align="center">
+
 ## Screenshots
 
-Captured locally using fictional circles, caregivers and care records. All screenshots use synthetic demo data.
+Captured locally with synthetic demo data. Select an image to see it at full size.
 
-<table>
+### Home overview
+
+<p align="center">
+  <a href="images/screenshots/home-desktop.png"><img src="images/screenshots/home-desktop.png" width="480" alt="Desktop Home with attention items, progress and next shifts"></a>
+</p>
+
+<table align="center">
   <tr>
-    <td><strong>Home desktop</strong><img src="images/screenshots/home-desktop.png" width="100%" alt="Desktop Home with attention items, progress and next shifts"></td>
-    <td><strong>Circle desktop</strong><img src="images/screenshots/circle-desktop.png" width="100%" alt="Circle duty, medication, tasks, shifts and notes panels"></td>
+    <td width="50%" align="center" valign="top">
+      <p><strong>Care circle</strong></p>
+      <a href="images/screenshots/circle-desktop.png"><img src="images/screenshots/circle-desktop.png" width="260" alt="Circle duty, medication, tasks, shifts and notes panels"></a>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <p><strong>Calendar</strong></p>
+      <a href="images/screenshots/calendar.png"><img src="images/screenshots/calendar.png" width="260" alt="Weekly calendar with shift times and assignment controls"></a>
+    </td>
   </tr>
   <tr>
-    <td><strong>Calendar</strong><img src="images/screenshots/calendar.png" width="100%" alt="Weekly calendar with shift times and assignment controls"></td>
-    <td><strong>Pharmacy</strong><img src="images/screenshots/pharmacy.png" width="100%" alt="Medicine inventory with stock and expiry indicators"></td>
-  </tr>
-  <tr>
-    <td><strong>Circles</strong><img src="images/screenshots/circles.png" width="100%" alt="Care-circle directory and membership controls"></td>
-    <td><strong>Home mobile</strong><img src="images/screenshots/home-mobile.png" width="100%" alt="Home overview at a narrow mobile viewport"></td>
+    <td width="50%" align="center" valign="top">
+      <p><strong>Virtual pharmacy</strong></p>
+      <a href="images/screenshots/pharmacy.png"><img src="images/screenshots/pharmacy.png" width="260" alt="Medicine inventory with stock and expiry indicators"></a>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <p><strong>Circle directory</strong></p>
+      <a href="images/screenshots/circles.png"><img src="images/screenshots/circles.png" width="260" alt="Care-circle directory and membership controls"></a>
+    </td>
   </tr>
 </table>
+
+<details>
+<summary>Mobile Home preview</summary>
+
+<p align="center">
+  <a href="images/screenshots/home-mobile.png"><img src="images/screenshots/home-mobile.png" width="180" alt="Home overview with bottom navigation on a mobile viewport"></a>
+</p>
+
+</details>
+
+</div>
 
 ## Features
 
 **Care coordination**
+
 - Create circles, join with an invite code and review requests as the owner.
 - Volunteer for open shifts or release your assignment before its start.
 - Create, edit and delete shifts as owner, including previews for bulk deletion.
@@ -51,11 +79,13 @@ Captured locally using fictional circles, caregivers and care records. All scree
 - Add notes and read the five newest notes with author names and Manila dates.
 
 **Medication and inventory**
+
 - Create medication schedules, mark doses taken and undo dose records.
 - Track stock, low-stock and expiry indicators, adjustments and movement history.
 - Keep inventory changes in controlled database functions and a stock ledger.
 
 **Home and interface**
+
 - Review Needs attention, daily progress, next shifts and recent activity.
 - Read a locally assembled Home brief; it does not call an AI provider.
 - Use shared Asia/Manila date and shift-boundary helpers.
@@ -304,8 +334,24 @@ Use a disposable, authorized environment and synthetic owner/member/outsider acc
 
 Keep changes focused and preserve existing element IDs/helpers. Prefix page-specific globals because classic scripts share scope. Use [js/kalin-time.js](js/kalin-time.js) for shift and dose dates. Never insert user text through `innerHTML` or put privileged credentials in browser code. New tables need RLS and explicit grants; new functions must revoke execution from PUBLIC and grant only intended roles. Do not edit applied migration history. Run local checks before a pull request.
 
+<div align="center">
+
+## Creators
+
+<p align="center">
+  <strong>Myk Angelo Tosino</strong><br>
+  <strong>Earl Leobert Quijaro</strong><br>
+  <strong>Ian Gabriel Sayson</strong>
+</p>
+
+</div>
+
+<div align="center">
+
 ## License
 
 All rights reserved. No license file is supplied.
 
 Credits: Figtree and Inter fonts, and Supabase.
+
+</div>
