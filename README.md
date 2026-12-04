@@ -22,20 +22,20 @@ Kalin helps families and caregivers coordinate care for one person through a car
 
 ## Screenshots
 
-Screenshots are not included yet. Planned views are retained as commented image placeholders.
+Captured locally using fictional circles, caregivers and care records. All screenshots use synthetic demo data.
 
 <table>
   <tr>
-    <td><strong>Home desktop</strong><!-- <img src="images/screenshots/home-desktop.png" width="100%" alt="Desktop Home with attention items, progress and next shifts"> --></td>
-    <td><strong>Circle desktop</strong><!-- <img src="images/screenshots/circle-desktop.png" width="100%" alt="Circle duty, medication, tasks, shifts and notes panels"> --></td>
+    <td><strong>Home desktop</strong><img src="images/screenshots/home-desktop.png" width="100%" alt="Desktop Home with attention items, progress and next shifts"></td>
+    <td><strong>Circle desktop</strong><img src="images/screenshots/circle-desktop.png" width="100%" alt="Circle duty, medication, tasks, shifts and notes panels"></td>
   </tr>
   <tr>
-    <td><strong>Calendar</strong><!-- <img src="images/screenshots/calendar.png" width="100%" alt="Weekly calendar with shift times and assignment controls"> --></td>
-    <td><strong>Pharmacy</strong><!-- <img src="images/screenshots/pharmacy.png" width="100%" alt="Medicine inventory with stock and expiry indicators"> --></td>
+    <td><strong>Calendar</strong><img src="images/screenshots/calendar.png" width="100%" alt="Weekly calendar with shift times and assignment controls"></td>
+    <td><strong>Pharmacy</strong><img src="images/screenshots/pharmacy.png" width="100%" alt="Medicine inventory with stock and expiry indicators"></td>
   </tr>
   <tr>
-    <td><strong>Circles</strong><!-- <img src="images/screenshots/circles.png" width="100%" alt="Care-circle directory and membership controls"> --></td>
-    <td><strong>Home mobile</strong><!-- <img src="images/screenshots/home-mobile.png" width="100%" alt="Home overview at a narrow mobile viewport"> --></td>
+    <td><strong>Circles</strong><img src="images/screenshots/circles.png" width="100%" alt="Care-circle directory and membership controls"></td>
+    <td><strong>Home mobile</strong><img src="images/screenshots/home-mobile.png" width="100%" alt="Home overview at a narrow mobile viewport"></td>
   </tr>
 </table>
 
@@ -298,7 +298,7 @@ Use a disposable, authorized environment and synthetic owner/member/outsider acc
 | Optional backend | Default-off handoff generation; retired `home-digest` endpoint returns 410 |
 | Not built yet | Ownership transfer, shift swaps, note deletion UI and editing an existing medication schedule |
 | Retained but not exposed | Circle detail editing helper/dialog without an active edit menu |
-| Known limitations | Missing screenshots and root index; baseline untested on a fresh database; live policies, hosting and provider behavior not verified here |
+| Known limitations | Missing root index; baseline untested on a fresh database; live policies, hosting and provider behavior not verified here |
 
 ## Contributing
 
