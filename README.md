@@ -1,135 +1,311 @@
-# KALIN
+<p align="center">
+  <img src="images/kalin-logo.png" width="96" alt="Kalin logo">
+</p>
+<h1 align="center">Kalin</h1>
+<p align="center">Shared care, organized around one person.</p>
+<p align="center">
+  <img src="https://img.shields.io/badge/HTML5-E34F26?style=flat" alt="HTML5">
+  <img src="https://img.shields.io/badge/CSS3-1572B6?style=flat" alt="CSS3">
+  <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=flat" alt="JavaScript">
+  <img src="https://img.shields.io/badge/Supabase-3ECF8E?style=flat" alt="Supabase">
+  <img src="https://img.shields.io/badge/Build-none-555555?style=flat" alt="No build step">
+  <img src="https://img.shields.io/badge/License-All_rights_reserved-555555?style=flat" alt="All rights reserved">
+</p>
+<p align="center">
+  <a href="#features">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#getting-started">Getting started</a> · <a href="#security-and-privacy">Security</a> · <a href="#status-and-roadmap">Roadmap</a>
+</p>
 
-A static HTML/CSS/JavaScript care-coordination prototype for families and caregivers. Auth and data use Supabase. No build step, no framework.
+Kalin helps families and caregivers coordinate care for one person through a care circle. It brings together shifts, medication, inventory, tasks and notes in static browser pages. This is a prototype; checked-in policies and local tests do not establish that a hosted deployment is correctly configured.
 
-> **Note for contributors:** read this whole file before changing anything. The "Current status", "Gotchas" and "Rules" sections matter most.
+> [!WARNING]
+> Do not store sensitive care data until access rules have been independently reviewed and tested. Evaluate changes in a separately authorized environment with synthetic data.
 
-## Run locally
-1. Serve the folder with a local web server (VS Code Live Server, usually `http://127.0.0.1:5500`). Do not open the HTML files with `file://`.
-2. Open `login.html`, then sign in or create an account.
+## Screenshots
 
-## Stack
-- Plain HTML + CSS + vanilla JS (classic `<script>` tags, not ES modules).
-- Supabase JS v2 loaded from a CDN (`@supabase/supabase-js@2.45.4`), client created in `js/supabase.js`.
-- Fonts: Figtree (display) and Inter (body) from Google Fonts.
+Screenshots are not included yet. Planned views are retained as commented image placeholders.
 
-## File map
+<table>
+  <tr>
+    <td><strong>Home desktop</strong><!-- <img src="images/screenshots/home-desktop.png" width="100%" alt="Desktop Home with attention items, progress and next shifts"> --></td>
+    <td><strong>Circle desktop</strong><!-- <img src="images/screenshots/circle-desktop.png" width="100%" alt="Circle duty, medication, tasks, shifts and notes panels"> --></td>
+  </tr>
+  <tr>
+    <td><strong>Calendar</strong><!-- <img src="images/screenshots/calendar.png" width="100%" alt="Weekly calendar with shift times and assignment controls"> --></td>
+    <td><strong>Pharmacy</strong><!-- <img src="images/screenshots/pharmacy.png" width="100%" alt="Medicine inventory with stock and expiry indicators"> --></td>
+  </tr>
+  <tr>
+    <td><strong>Circles</strong><!-- <img src="images/screenshots/circles.png" width="100%" alt="Care-circle directory and membership controls"> --></td>
+    <td><strong>Home mobile</strong><!-- <img src="images/screenshots/home-mobile.png" width="100%" alt="Home overview at a narrow mobile viewport"> --></td>
+  </tr>
+</table>
+
+## Features
+
+**Care coordination**
+- Create circles, join with an invite code and review requests as the owner.
+- Volunteer for open shifts or release your assignment before its start.
+- Create, edit and delete shifts as owner, including previews for bulk deletion.
+- Set specific shift times, including shifts that continue past midnight.
+- See who is on duty now, using assignment-name snapshots where available.
+- Add one-off or recurring tasks, tick individual repeating time slots, and filter Today, Week or All.
+- Add notes and read the five newest notes with author names and Manila dates.
+
+**Medication and inventory**
+- Create medication schedules, mark doses taken and undo dose records.
+- Track stock, low-stock and expiry indicators, adjustments and movement history.
+- Keep inventory changes in controlled database functions and a stock ledger.
+
+**Home and interface**
+- Review Needs attention, daily progress, next shifts and recent activity.
+- Read a locally assembled Home brief; it does not call an AI provider.
+- Use shared Asia/Manila date and shift-boundary helpers.
+- Switch between light and dark themes; the initial choice follows the device setting.
+- Use responsive layouts, labeled dialogs, live status regions and keyboard-operated menus.
+
+The optional handoff Edge Function is disabled by default. It requires both an explicit deployment flag and per-circle consent. It is separate from Home's local brief; this README does not claim a visible handoff-generation control in the current app.
+
+## How it works
+
+Static pages use a shared Supabase client. Table policies and controlled functions govern access in the supplied schema; live configuration still requires independent verification.
+
+```mermaid
+flowchart LR
+  Browser[Static browser pages] --> Auth[Supabase Auth]
+  Browser --> DB[Postgres with RLS]
+  Browser --> RPC[Controlled RPC functions]
+  RPC --> DB
+  Optional[Optional handoff client] --> Edge[Handoff Edge Function]
+  Edge --> DB
+  Edge --> Provider[Gemini]
+```
+
+- **Join:** `request_to_join` records a request; owner approval adds membership.
+- **Claim:** `claim_shift` locks and checks membership, availability and the Manila start cutoff; the UI reloads after a result.
+- **Record:** `mark_dose_taken` records a dose and stock movement; `undo_dose` restores the recorded deduction and writes its reversal.
+
+## Roles and permissions
+
+The creator is the circle owner. The supplied ownership guards prevent transferring the creator or removing the owner membership while the circle exists.
+
+| Action | Owner | Member |
+|---|---|---|
+| Read circle panels; add notes and tasks | Yes | Yes, while a member |
+| Edit/complete shared tasks | Yes | Yes |
+| Delete tasks | Any task | Own task |
+| Approve join requests | Yes | No |
+| Create/edit/delete shifts | Yes; edits stop at shift start | No |
+| Claim/release own shift | Before start | Before start |
+| Manage inventory and schedules | Yes | No |
+| Record doses | Yes | Yes |
+| Undo doses | Any authorized dose | Own dose within 15 minutes |
+| Leave circle | Delete the circle instead | Yes |
+
+Leaving releases assignments whose Manila end time has not passed, including overnight shifts. Completed shift-name snapshots and care history remain in the circle. See [database rules](#database-rules) and the [custom-time migration](supabase/migrations/20261128090000_shift_custom_times.sql) for the implemented departure behavior.
+
+## Tech stack
+
+| Layer | Implementation |
+|---|---|
+| Frontend | HTML, CSS and vanilla JavaScript; classic scripts |
+| Backend | Supabase/PostgreSQL, RLS policies and RPC functions |
+| Authentication | Supabase JS `2.45.4`, pinned in page CDN URLs |
+| Optional backend | Deno Edge Function with Gemini; disabled by default |
+| Hosting | Static files; no build step |
+| Tests | Node.js built-in test runner with mocks; separate browser harnesses |
+| Fonts | Figtree and Inter from Google Fonts |
+
+## Getting started
+
+### Prerequisites and clone
+
+Use your own Supabase project and a static server such as VS Code Live Server. Node.js is needed for local checks. No package manifest or dependency installation is required for the static app and pure-JavaScript tests.
+
+```sh
+git clone https://github.com/anghelako/Kalin.git
+cd Kalin
+```
+
+### Set up Supabase
+
+> [!NOTE]
+> The baseline header describes a structure-only snapshot targeting a fresh Supabase PostgreSQL 17 environment. It explicitly says it has not been tested on a fresh database. Existing projects must retain their migration history.
+
+Review [deploy and operations](#deploy-and-operations), back up the target environment and rehearse in a disposable project. Run applicable files one at a time in the SQL Editor in filename order. Stop on errors. Do not rerun the baseline over an existing database.
+
 | File | Purpose |
 |---|---|
-| `login.html`, `js/login.js`, `css/login.css` | Sign in, sign up, email confirmation. `login.css` also holds the shared design tokens (`--navy-*`, `--ink`, `--muted`, `--line`, `--field`, `--teal`, `--danger`, `--display`, `--body`) and form styles used by every page. |
-| `reset-password.html`, `js/reset-password.js` | Password recovery. |
-| `js/supabase.js` | Supabase URL + publishable key, `createKalinClient()`. |
-| `dashboard.html`, `css/dashboard.css` | Home: circle cards, create-circle dialog, sidebar layout (shared by all app pages). |
-| `js/dashboard.js` | **Shared app bootstrap for every app page** (session guard, sidebar Circles drawer, circle loading, create-circle dialog). Also loaded by `calendar.html` and `circle.html`. |
-| `calendar.html`, `js/calendar.js`, `css/calendar.css` | Weekly shift calendar connected to Supabase: volunteer, release, owner-only create/delete shift dialog. |
-| `circle.html`, `js/circle.js`, `css/circle.css` | A single circle's page (`circle.html?id=<uuid>`): header card, medication, tasks, open shifts, and notes. |
-| `pharmacy.html`, `js/pharmacy.js`, `css/pharmacy.css` | **Virtual Pharmacy** for a circle (`pharmacy.html?id=<uuid>`): medicines, stock, low-stock/expiry chips, add/edit, adjust stock, stock history. `pharmacy.html` also loads `circle.css` for shared pieces (`.panel`, `.back-link`, `.page-state`). |
-| `js/pharmacy-core.js` | `KalinRx`: shared helpers (forms/units, "1 tablet" text, date/time, due-today rule, stock/expiry status, chips, error text). Loaded by `pharmacy.html` and `circle.html`. |
-| `js/medication.js` | The **Medication panel** on the circle page (today's doses, Mark taken / Undo, as-needed, owner's Add medication + schedules). Exposes `window.KalinMedication.card()`, called by `circle.js`. |
-| `js/todo.js`, `supabase/todo_setup.sql` | Shared **To do** checklist on each circle page and its database setup. |
-| `supabase/pharmacy_setup.sql` | Pharmacy inventory, schedules, doses, stock ledger + the four functions. Run once after the circles setup. |
-| `supabase/shifts_setup.sql` | SQL for `profiles` + `shifts` + volunteer/release functions. Paste into the Supabase SQL Editor. |
+| [0000_baseline.sql](supabase/migrations/0000_baseline.sql) | Fresh-environment schema snapshot and platform dependencies |
+| [20261123090000_batch_a_hardening.sql](supabase/migrations/20261123090000_batch_a_hardening.sql) | Policy, grant, helper and input-constraint hardening |
+| [20261123100000_batch_b_behavior.sql](supabase/migrations/20261123100000_batch_b_behavior.sql) | Ownership guards, Manila cutoffs, dose/stock rules and error contracts |
+| [20261123110000_batch_c_ai_privacy.sql](supabase/migrations/20261123110000_batch_c_ai_privacy.sql) | Default-off circle consent and controlled handoff generation writes |
+| [20261126090000_task_schedule.sql](supabase/migrations/20261126090000_task_schedule.sql) | Task recurrence, dates, times and instructions |
+| [20261126110000_task_completions.sql](supabase/migrations/20261126110000_task_completions.sql) | Per-date/time completion records for recurring tasks |
+| [20261128090000_shift_custom_times.sql](supabase/migrations/20261128090000_shift_custom_times.sql) | Specific and overnight shift times, cutoffs and departure handling |
+| [20261128110000_edit_shifts.sql](supabase/migrations/20261128110000_edit_shifts.sql) | Owner shift edits with start-time and past-date guards |
 
-## Supabase setup
+Manual validation/rollback scripts in [supabase/migrations/manual](supabase/migrations/manual) are separate from forward migrations. Review dependencies and recoverability before rollback; reverse the original batches C, B, then A only when applicable. Migration comments are historical records, not evidence of this checkout's live deployment state.
 
-### Auth
-- Authentication → URL Configuration: Site URL `http://127.0.0.1:5500`, redirect URLs `http://127.0.0.1:5500/**` and `http://localhost:5500/**`. Add the deployed URL before going live.
-- Never put a `service_role` key in browser code. The publishable key in `js/supabase.js` is the only key allowed there.
+1. Create your own project and review the applicable schema sources.
+2. Replace the project URL and public publishable/anon key in [js/supabase.js](js/supabase.js). Never put a privileged or service-role key in browser code.
+3. Check email confirmation and the backend password policy against the app's eight-character signup/reset minimum.
+4. Configure Auth Site URL and allowed redirects for your local and hosted origins, including [dashboard.html](dashboard.html) and [reset-password.html](reset-password.html).
+5. Keep provider credentials server-side. Leave optional handoff generation disabled unless separately reviewed and authorized.
 
-### Database (already run)
-All tables are in `public`, with Row Level Security enabled and explicit grants to `authenticated`.
+### Run locally
 
-- `circles` (`id`, `name` ≤60 chars, `description` ≤120 chars, `is_active`, `created_by` default `auth.uid()`, `created_at`)
-- `circle_members` (`circle_id`, `user_id`, `role` in `owner|member`, `joined_at`, PK `(circle_id, user_id)`)
-- `public.is_circle_member(uuid)`: `security definer`, `set search_path = ''`, used by policies to avoid RLS recursion.
-- `public.add_circle_owner()` trigger on `circles` insert: adds the creator to `circle_members` as `owner`.
-- Policies: members read their circles and fellow members; users insert circles as themselves; only the owner updates or deletes a circle. There is intentionally **no insert policy on `circle_members`** (members must be added by a trigger or a server function, e.g. a future invite flow). There is no "leave circle" policy yet.
-- `care_notes` (`id`, `circle_id`, `author_id` default `auth.uid()`, `body` 1–2000 chars, `created_at`). Circle members can read notes and add them as themselves. The database permits current members to delete their own notes.
+Serve the repo root with Live Server at `http://127.0.0.1:5500` and open [login.html](login.html). No `index.html` is supplied in this checkout. Never use `file://` URLs.
 
-- `profiles` (`id` → auth.users, `full_name`), filled by trigger `on_auth_user_created` and backfilled. A user can read their own profile and profiles of people who share a circle (`shares_circle_with()`).
-- `shifts` (`id`, `circle_id`, `shift_date` date, `slot` `morning|evening`, `assigned_to` → profiles (null = OPEN), `created_by`, unique `(circle_id, shift_date, slot)`). Members read; only the circle owner inserts (open shifts only) and deletes. **No UPDATE policy/grant**: volunteering and releasing go through `claim_shift(shift_id)` / `release_shift(shift_id)` (security definer; claim is one atomic UPDATE where `assigned_to is null`, so two people can't take the same shift). Helpers: `is_circle_owner()`, `shares_circle_with()`.
-- SQL lives in `supabase/shifts_setup.sql`. It must be run AFTER the circles setup. **Not yet confirmed run by the owner.**
+### Run checks
 
-### Idea not yet applied
-Limit users to 5 active created circles with a `before insert` trigger on `circles` (counts `is_active` rows by `created_by`). Not run.
+Run syntax checks in PowerShell:
 
-## Current status
+```powershell
+Get-ChildItem js/*.js | ForEach-Object {
+    node --check $_.FullName
+    if ($LASTEXITCODE -ne 0) { throw "Syntax check failed" }
+}
+```
 
-### Working
-- Sign in, sign up, confirmation, password reset.
-- Home: lists the user's circles as cards, create-circle dialog, circle count badge.
-- Sidebar: collapsible Circles list (state remembered in `localStorage`), round color dots, active circle highlighted.
-- Circle page (`circle.html`): header card with "[Name]'s care circle", description (only if set), live **On duty** (green dot + name when the current shift, by the device's clock, is assigned; morning 7:00–15:00, evening 15:00–22:00; refreshed every minute), gear menu for the owner with **Delete circle**.
-- **Calendar** (code written, tested only with a mock): real circles in the "Viewing" dropdown, shifts for the visible week with the volunteer's name (from `profiles`), Volunteer / Release buttons, owner-only **Create shift** dialog (circle, date, morning/evening/both, repeat none/daily/weekly for 1–12 weeks, existing shifts are skipped) and an × to delete a shift. Circle colors use the same hash as the sidebar (`colorFor` in `dashboard.js`, PALETTE order matches `CIRCLE_COLORS`).
-- **Shift volunteering board** (circle page): open shifts in the next 14 days for that circle with a Volunteer button.
-- **Notes**: Circle members can add a note and read the five newest notes with author first names and Manila timestamps.
-- **To do**: Circle members can add tasks with optional due dates, edit them, and mark them complete or reopen them. The task creator and circle owner can delete tasks. Tasks are saved in Supabase and shared with the circle.
+Run the retained frontend and handoff suites:
 
-### Not built yet
-- Editing a shift, assigning a shift to someone else, swapping shifts, shift notifications, time zones other than the device's own.
-- Invites (there is still no way to add other members to a circle, so the volunteer flow can only be exercised end to end once invites exist or rows are added to `circle_members` by hand). Member names now come from `profiles` where they are displayed (calendar, on duty).
-- Notifications.
-- Edit circle name/description: the code (`openEdit`, `#edit-dialog`) still exists but no UI opens it.
-- Unused-but-kept helpers in `js/circle.js`: `dutyCard`, `weekCard`, `membersCard`, `settingsCard`, `memberRow`.
-- Editing and deleting care notes in the app.
+```sh
+node --test tests/batch-b-frontend.test.cjs supabase/tests/batch_c_handoff.test.mjs
+```
 
-### Not verified
-- **Live Supabase:** The updated Notes card has not been verified against a hosted project.
-- **Tested with a mocked Supabase client:** Calendar loading, volunteering, release, create and delete, and the circle-page duty and volunteering board. JS was syntax-checked with `node --check`.
-- **Manual checks:** Verify the PostgREST embeds (`circles(name)`, `profiles:assigned_to(full_name)`), RPC calls, and row-level security rules in an authorized test environment.
+Additional pure-JavaScript checks cover recurring tasks and themes:
 
-### Manual checks to run after the SQL
-1. `select to_regclass('public.profiles'), to_regclass('public.shifts'), to_regprocedure('public.claim_shift(uuid)');` returns three non-null values.
-2. As the circle owner, create a shift in Calendar; a second account that is a member sees it and can volunteer; a third non-member account sees nothing.
-3. Two members clicking Volunteer on the same open shift: only one succeeds, the other sees "This shift is no longer available."
-4. A member cannot release someone else's shift or delete a shift (try from the browser console with `client.from('shifts').delete()`; it should affect 0 rows).
-5. The person on the current shift shows as "On duty" on the circle page.
+```sh
+node --test tests/task-recurring.test.cjs tests/theme.test.cjs
+```
 
-## Gotchas (read before editing)
-- **All app pages share one global script scope.** `dashboard.js`, `calendar.js` and `circle.js` are classic scripts loaded on the same page, so top-level `function` names overwrite each other and top-level `const`/`let` redeclarations throw. This already caused a bug: `calendar.js` had its own `colorFor()` and `loadCircles()` which replaced the dashboard's and made the sidebar color dots disappear. They are now `calendarColorFor()` and `loadCalendarCircles()`. Prefix or wrap new page-specific code (`circle.js` is an IIFE) and check for collisions.
-- `js/dashboard.js` exposes globals other pages rely on: `client`, `currentUser`, `window.kalinReady`, `el()`, `colorFor()`, `loadCircles()`, `circles`. Pages wait on `await window.kalinReady` before querying.
-- The dashboard-specific code in `dashboard.js` is guarded with null checks so it is safe on pages without those elements. Keep it that way.
-- Dialog styles in `dashboard.css` are keyed by id (`#circle-dialog`, `#edit-dialog`). A new dialog needs its id added to those selectors.
-- The narrow-screen sidebar (≤860px) is icon-only; the Circles toggle there jumps to `dashboard.html#circles`.
-- Calendar functions that would collide with dashboard.js are prefixed (`calendarColorFor`, `loadCalendarCircles`, `calFriendlyError`, `calSetStatus`).
-- The sidebar Circles list hides its overflow during the open/close animation (`.animating` class) to avoid a flashing scrollbar.
+Browser harnesses are separate and require Playwright; these Node suites do not validate a hosted database or real accounts. No `npm test` script is supplied.
 
-## Rules
-- Never put `service_role` or any secret in browser code or commit it.
-- Build DOM with `textContent` / `createElement` (see `el()`); never put user-entered text (circle names, notes) into `innerHTML`.
-- Every new table needs RLS enabled, explicit policies, and a `grant ... to authenticated`. Membership checks go through `public.is_circle_member()`.
-- Don't store real sensitive care information until access rules have been reviewed and tested.
-- Match the existing design: navy sidebar, white rounded cards (`border-radius: 20px`, `1px solid var(--line)`), pill/rounded buttons, the `--*` tokens in `login.css`. Round color dots for circles, not squares.
+## Project structure
 
-## Suggested next steps
-1. Owner runs `supabase/shifts_setup.sql`, confirms with the check above, then runs the manual checks.
-2. Verify reading and adding synthetic care notes in a test environment.
-3. Build invites (server-side function that adds `circle_members`), since volunteering needs more than one member.
-4. Then: care-note deletion and the five-circles-per-user limit.
+```text
+.
+├── README.md             # Overview and setup
+├── login.html            # Sign-in and signup entry point
+├── reset-password.html   # Password recovery
+├── dashboard.html        # Home overview
+├── circles.html          # Circle directory
+├── circle.html           # One care circle
+├── calendar.html         # Weekly shifts
+├── pharmacies.html       # Pharmacy directory
+├── pharmacy.html         # Circle inventory
+├── js/                   # Browser scripts and shared helpers
+├── css/                  # Shared and page styles
+├── images/               # Logo and favicon
+├── tests/                # Frontend/task/theme tests and browser harness
+└── supabase/             # Migrations, functions and handoff tests
+```
 
-## To do setup
+<details>
+<summary>Script and style map</summary>
 
-1. After the circles setup, run `supabase/todo_setup.sql` in the Supabase SQL Editor. It creates `public.circle_tasks` and configures access through circle membership.
-2. Open a care circle and use **Add task**. Reopen the page to verify the task persisted. Sign in as another member to verify that the task is shared and can be edited or completed, and as a non-member to verify that the tasks are inaccessible.
+| Files | Responsibility |
+|---|---|
+| [js/login.js](js/login.js), [js/reset-password.js](js/reset-password.js), [js/supabase.js](js/supabase.js) | Auth forms and public client configuration |
+| [js/dashboard.js](js/dashboard.js), [js/shell.js](js/shell.js) | Shared bootstrap, account/navigation controls and circle mutations |
+| [js/home.js](js/home.js), [js/circles.js](js/circles.js), [js/pharmacies.js](js/pharmacies.js) | Home overview and directories |
+| [js/circle.js](js/circle.js), [js/todo.js](js/todo.js), [js/calendar.js](js/calendar.js) | Circle panels, recurring tasks and shifts |
+| [js/pharmacy-core.js](js/pharmacy-core.js), [js/pharmacy.js](js/pharmacy.js), [js/medication.js](js/medication.js) | Inventory, schedules and doses |
+| [js/kalin-time.js](js/kalin-time.js), [js/theme.js](js/theme.js), [js/motion.js](js/motion.js) | Manila dates/clock, theme and motion |
+| [css/login.css](css/login.css), [css/dashboard.css](css/dashboard.css), [css/app-ui.css](css/app-ui.css) | Shared tokens, forms, layout and app components |
+| [css/circle.css](css/circle.css), [css/calendar.css](css/calendar.css), [css/pharmacy.css](css/pharmacy.css) | Page and medication styles |
+| [css/dark.css](css/dark.css), [css/app-glass.css](css/app-glass.css), [css/app-motion.css](css/app-motion.css) | Dark theme, glass surfaces and motion |
 
-## Circle colors, invite codes and join requests
-- SQL: `supabase/circles_join_setup.sql` (run once, after the circles setup).
-- `circles.invite_code` (8 hex characters, unique, shown as `XXXX-XXXX`). A member can read it through the API; the UI shows it only to the owner, and owner approval is what gates joining.
-- `circle_members.color`: each person's own color for a circle. A `before insert` trigger fills it with `next_circle_color(user)`: the first of 12 palette colors not used in one of that person's active circles (the least-used one once all 12 are taken).
-- `circle_join_requests` is select-only for clients. Writes go through `request_to_join(code)` and `respond_to_join_request(request, approve)` (security definer; only the circle owner can answer). A declined person cannot re-request.
-- Flow: enter code on Home, owner approves on Home (or via the bell), membership row is added, color trigger runs.
-- `CIRCLE_PALETTE` in `dashboard.js` must stay in the same order as the SQL palette. It is not called `PALETTE` because `calendar.js` owns that name.
-- `colorFor(circle)` returns `circle.color` (personal) and only falls back to the old hash when a circle has none.
-- `fetchMyCircles()` has a fallback for the state before the SQL is run. Delete it once the SQL has been run.
+</details>
 
-## Virtual Pharmacy (inventory -> schedules -> doses -> stock ledger)
-- SQL: `supabase/pharmacy_setup.sql` (run once, after the circles setup). **Not run against the real project yet.** Tested on a local Postgres 16 with Supabase stand-ins (roles, `auth.uid()`, `auth.jwt()`); the PostgREST calls were only tested against a mocked client.
-- Tables: `pharmacy_items`, `medication_schedules`, `medication_doses`, `stock_movements` (the ledger). All have RLS; members read, owners write.
-- **Stock only changes through functions**: `create_pharmacy_item`, `adjust_pharmacy_stock` (add / remove / set), `mark_dose_taken`, `undo_dose`. `pharmacy_items.stock` is not in the column grants, and doses/ledger have no client write grants.
-- Rules: creating a schedule never touches stock; Mark taken lowers it by the dose amount; Undo gives back exactly what that dose removed; stock never goes below 0. Marking a dose at 0 (or too little) stock is **allowed and flagged** (`medication_doses.flagged`, shown as "No stock on record"), not blocked, so a real dose is never unrecordable. Members undo their own dose within 15 minutes (`UNDO_MINUTES` in `pharmacy-core.js` and `interval '15 minutes'` in `undo_dose()` must match); owners can undo any dose. Two people tapping the same slot at once: one wins (partial unique index + row lock), the other gets "already recorded".
-- Owners = `circle_members.role = 'owner'` (via `pharmacy_is_owner()`); there is no separate admin role yet.
-- Slots are wall-clock (`slot_date` + `slot_time`), so they don't depend on the viewer's time zone, but "today", "Due now" and "Overdue" use the device's clock.
-- Medicines are never typed into a schedule: the Add medication dialog only lists active pharmacy items. Deactivating a medicine pauses its schedules and keeps all history (there is no delete).
-- Doses/stock are decimal (`numeric(10,2)`), so half tablets work.
-- Not built: low-stock / overdue notifications through the bell, editing a schedule (stop it and add a new one), a separate admin role.
-- Gotchas: `KalinRx` and `window.KalinMedication` are the only new globals. `#med-dialog`, `#item-dialog`, `#stock-dialog`, `#history-dialog` are registered in the `dashboard.css` dialog selectors. The Medication slot spans two grid columns (override in `pharmacy.css`, wrapped in `min-width: 901px` so the mobile layout in `circle.css` still wins).
+## Database rules
+
+The supplied SQL enables RLS on the tables below. These are source-defined permissions, not a live audit. Member includes the owner and means a current circle member.
+
+| Table | Read | Write |
+|---|---|---|
+| `profiles` | Self/shared-circle profiles | Signup trigger; update own name |
+| `circles` | Creator/members | Signed-in creation; creator update/delete |
+| `circle_members` | Members | Creation/approved join adds; non-owner may leave |
+| `circle_join_requests` | Requester/creator | Join and approval RPCs |
+| `shifts` | Members | Owner create/edit/delete; claim/release RPCs |
+| `care_notes` | Members | Add as self; author deletion while still a member |
+| `circle_tasks` | Members | Add/update; creator or owner deletes |
+| `circle_task_completions` | Members | Members add their completion slots and remove circle completion slots |
+| `pharmacy_items` | Members | Owner metadata writes; stock changes through functions |
+| `medication_schedules` | Members | Owner adds against active same-circle items or stops schedules |
+| `medication_doses` | Members | Mark/undo RPCs |
+| `stock_movements` | Members | Inventory/dose functions |
+| `ai_log` | Members | Controlled generation writer; no direct browser insert |
+| `home_digests` | Legacy cache | Home now assembles its brief locally; retired endpoint returns 410 |
+| `private.ai_generation_reservations` | No direct browser access | Controlled generation routines |
+
+Main browser RPCs include `request_to_join`, `respond_to_join_request`, `claim_shift`, `release_shift`, `create_pharmacy_item`, `adjust_pharmacy_stock`, `mark_dose_taken` and `undo_dose`. Authenticated clients cannot directly update stock balances; dose/stock functions maintain the ledger. See [Smoke test](#smoke-test) before rollout.
+
+Manila dates and shift boundaries use [js/kalin-time.js](js/kalin-time.js) and matching SQL helpers. Custom shifts may cross midnight; an end time earlier than the start ends the next day. The server rejects claim/release at or after the start and rejects edits once a shift has started. The old morning/evening slots are migration conversion defaults, not fixed current scheduling limits.
+
+<details>
+<summary>Stable database error messages</summary>
+
+| Message | Meaning |
+|---|---|
+| `not_a_member` | Caller no longer has circle access |
+| `shift_taken` | Assignment is no longer available to change |
+| `shift_started` | Shift start cutoff has passed |
+| `shift_in_past` | Shift date is before Manila today |
+| `schedule_inactive` / `item_inactive` | Medication schedule or medicine is unavailable |
+| `invalid_dose_slot` / `dose_slot_in_future` | Dose slot is invalid or on a future Manila date |
+| `invalid_stock_amount` / `invalid_stock_threshold` | Stock value fails supported precision/range rules |
+| `stock_limit_exceeded` | Adjustment exceeds the stock range |
+| `circle_creator_immutable` / `circle_owner_immutable` | Ownership cannot be transferred or changed |
+| `circle_owner_cannot_leave` | Owner must delete the circle instead |
+
+Additional ownership guards emit `circle_owner_must_be_creator`, `circle_creator_must_be_owner` and `circle_owner_invariant_violation`. See [Batch B](supabase/migrations/20261123100000_batch_b_behavior.sql) for their conditions and [js/pharmacy-core.js](js/pharmacy-core.js) for customer-facing mappings.
+
+</details>
+
+## Security and privacy
+
+- Only your project's public key belongs in browser configuration; provider and privileged credentials stay server-side.
+- RLS is enabled in the baseline for its application tables, in the task-completion migration for completion records, and in Batch C for private reservations. This is source verification, not a live-policy audit.
+- Controlled stock/shift functions use caller checks and fixed search paths; review their privileged execution mode, grants and revoked public access when changing them.
+- Shared DOM helpers use `textContent` and element creation; keep user content out of `innerHTML`.
+- [.gitignore](.gitignore) excludes environment files, local Supabase state, dependencies and common export artifacts. This is not proof of a secret-free history.
+
+Not verified here: live RLS with real accounts, fresh-database migration execution, hosting headers/CSP, provider configuration or regulatory requirements. Do not report vulnerabilities in public issues; contact the maintainer privately through the [GitHub profile](https://github.com/anghelako).
+
+## Deploy and operations
+
+Host static files from the repo root, for example with GitHub Pages, and use `login.html` as the entry page because no root index is supplied. Add the hosted origin and exact auth redirects to Supabase Auth URL Configuration; remove development localhost/wildcard entries from production settings. Static hosting does not deploy database migrations or Edge Functions. Back up affected schema/data and verify recovery before a separately authorized backend rollout; protect exports outside Git.
+
+## Smoke test
+
+Use a disposable, authorized environment and synthetic owner/member/outsider accounts. These checks have not been run against the live project.
+
+- [ ] Verify signup confirmation, sign-in/sign-out, reset redirects, invite approval and outsider denial.
+- [ ] Claim/release before a Manila shift starts; verify stale actions and started edits are rejected, including with a device in another timezone.
+- [ ] Have two members claim one open shift; check that only one succeeds. Verify custom/overnight times and bulk-deletion previews.
+- [ ] Add one-off/recurring tasks, tick individual slots, and check date filters.
+- [ ] Mark a dose, check duplicate handling/stock history, undo, and verify member/owner undo rules.
+- [ ] Leave as a member; check eligible shifts reopen, completed names/history remain and circle access is lost. Check that an owner cannot leave.
+- [ ] Add a note and verify the newest-note list, Home progress/attention, themes and browser console.
+- [ ] Verify RLS across the data tables with all three roles, including loss of access after departure.
+
+## Status and roadmap
+
+| Status | Scope |
+|---|---|
+| Implemented | Circles/invites/departure, Home overview, custom/overnight shifts, owner shift edits and bulk deletion, recurring tasks, medications, inventory, notes list/add and themes |
+| Optional backend | Default-off handoff generation; retired `home-digest` endpoint returns 410 |
+| Not built yet | Ownership transfer, shift swaps, note deletion UI and editing an existing medication schedule |
+| Retained but not exposed | Circle detail editing helper/dialog without an active edit menu |
+| Known limitations | Missing screenshots and root index; baseline untested on a fresh database; live policies, hosting and provider behavior not verified here |
+
+## Contributing
+
+Keep changes focused and preserve existing element IDs/helpers. Prefix page-specific globals because classic scripts share scope. Use [js/kalin-time.js](js/kalin-time.js) for shift and dose dates. Never insert user text through `innerHTML` or put privileged credentials in browser code. New tables need RLS and explicit grants; new functions must revoke execution from PUBLIC and grant only intended roles. Do not edit applied migration history. Run local checks before a pull request.
+
+## License
+
+All rights reserved. No license file is supplied.
+
+Credits: Figtree and Inter fonts, and Supabase.
