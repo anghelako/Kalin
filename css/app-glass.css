@@ -51,7 +51,7 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
 
   & .app-header > :is(.brand-mark, .nav, .app-account),
   & :is(
-    .side, .home-card, .panel, .page-state, .cal-panel, .rx-card,
+    .side, .home-card, .panel:not(.rx-header), .page-state, .cal-panel, .rx-card,
     .rx-stat:not(.rx-stat-low, .rx-stat-out, .rx-stat-soon),
     .crc-card:not(.crc-skeleton), .circle-card:not(.home-circle-pending), .circle-state
   ),
@@ -60,6 +60,13 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
     box-shadow: var(--glass-highlight), var(--glass-border), var(--shadow-1);
     -webkit-backdrop-filter: var(--glass-card-filter, var(--glass-filter));
     backdrop-filter: var(--glass-card-filter, var(--glass-filter));
+  }
+
+  & .rx-header {
+    background-color: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   & :is(#profile-actions, #notification-panel),
@@ -168,7 +175,7 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
   }
 
   @media (hover: hover) {
-    & :is(.home-card, .panel, .rx-card, .circle-card:not(.home-circle-pending), .crc-card:not(.crc-skeleton)),
+    & :is(.home-card, .panel:not(.rx-header), .rx-card, .circle-card:not(.home-circle-pending), .crc-card:not(.crc-skeleton)),
     & #circles.home-card {
       transition: transform var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
 
@@ -246,7 +253,7 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
 
     &::before { will-change: auto; }
 
-    & :is(.home-card, .panel, .rx-card, .circle-card:not(.home-circle-pending), .crc-card:not(.crc-skeleton)):hover,
+    & :is(.home-card, .panel:not(.rx-header), .rx-card, .circle-card:not(.home-circle-pending), .crc-card:not(.crc-skeleton)):hover,
     & #circles.home-card:hover,
     & :is(
       .app-header .nav-item:not([aria-disabled]):hover, .seg-tab:enabled:hover,
