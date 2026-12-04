@@ -106,8 +106,8 @@
     const isOwner = (circle.circle_members || []).some(member => member.user_id === userId && member.role === 'owner');
     const summary = el('p', 'widget-sub');
     const add = button('Add task', 'btn-solid small');
-    const status = el('p', 'ai-status');
-    const content = el('div', 'ai-list');
+    const status = el('p', 'panel-status');
+    const content = el('div', 'panel-content');
     let tasks = [];
     let doneKeys = new Set();
     let selectedFilter = 'Today';

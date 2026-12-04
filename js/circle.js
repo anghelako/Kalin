@@ -12,6 +12,7 @@
   }
 
   function showMessage(title, text, withCirclesLink) {
+    root.removeAttribute('aria-busy');
     root.replaceChildren();
     const box = el('div', 'page-state');
     box.append(el('h2', '', title), el('p', '', text));
@@ -21,6 +22,15 @@
       box.appendChild(link);
     }
     root.appendChild(box);
+  }
+
+  function showLoading() {
+    const box = el('div', 'page-state');
+    box.setAttribute('role', 'status');
+    box.setAttribute('aria-live', 'polite');
+    box.append(el('h2', '', 'Opening circle…'), el('p', '', 'Loading circle details.'));
+    root.replaceChildren(box);
+    root.setAttribute('aria-busy', 'true');
   }
 
   /* ---------- Cards ---------- */
@@ -78,14 +88,6 @@
     menu.setAttribute('role', 'menu');
     menu.hidden = true;
 
-    if (owner) {
-      aiSettingBtn = el('button', 'settings-item');
-      aiSettingBtn.type = 'button';
-      aiSettingBtn.setAttribute('role', 'menuitem');
-      aiSettingBtn.addEventListener('click', changeAiSetting);
-      menu.appendChild(aiSettingBtn);
-    }
-
     const action = el('button', 'settings-item danger');
     action.type = 'button';
     action.setAttribute('role', 'menuitem');
@@ -118,359 +120,85 @@
     return wrap;
   }
 
-  /* ---------- AI log, handoff brief and care notes ---------- */
+  /* ---------- Care notes ---------- */
 
-  const KIND_LABEL = { handoff_brief: 'Handoff brief', summary: 'Summary' };
-  const AI_ERRORS = {
-    unauthorized: 'Please sign in again.',
-    ai_disabled: "AI drafts aren't available yet.",
-    not_a_member: 'You no longer have access to this circle.',
-    no_notes: 'Add a care note before requesting a draft.',
-    preview_unavailable: 'Couldn’t load the preview. Try again.',
-    preview_changed: 'The notes changed. Close this dialog and review a new preview.',
-    invalid_request: 'Close this preview and try again.',
-    body_too_large: 'The preview is too large to send.',
-    cooldown: 'Wait a minute before requesting another draft for this circle.',
-    daily_limit: 'You’ve reached today’s limit of 10 AI drafts.',
-    provider_busy: 'The AI service is busy. Try again later.',
-    provider_unavailable: 'The AI service is unavailable. Try again later.',
-    timeout: 'The AI service took too long. Try again later.',
-    unsafe_output: 'The draft could not be shown safely. Review the care notes instead.',
-    save_failed: 'Couldn’t save the draft. Try again later.',
-    origin_denied: 'This site is not allowed to use AI.',
-    not_owner: 'Only the circle owner can change this setting.'
-  };
-  const aiMessage = code => Object.hasOwn(AI_ERRORS, code) ? AI_ERRORS[code] : 'AI is unavailable. Try again later.';
+  let notesPanel;
+  let noteStatus;
+  let noteStatusTimer;
+  let notesRequest = 0;
 
-  let aiEntries = [];
-  let aiState = 'loading'; // 'loading' | 'ready' | 'error'
-  let aiError = '';
-  let aiBusy = false;
-  let aiListEl = null;
-  let aiStatusEl = null;
-  let aiStatusTimer = null;
-  let generateBtn = null;
-  let aiSettingBtn = null;
-  let aiSettingBusy = false;
-  let aiUnavailable = false;
+  const noteDateFormat = new Intl.DateTimeFormat(undefined, {
+    month: 'short', day: 'numeric', year: 'numeric',
+    hour: 'numeric', minute: '2-digit', hour12: true, timeZone: Time.zone
+  });
 
-  const handoffBtn = document.getElementById('handoff');
-  const aiUnavailableKey = () => 'kalin.aiUnavailable.' + currentUser.id;
+  function notesCard() {
+    const { section, head } = card('Notes');
+    section.classList.add('slot', 'slot-notes');
 
-  function canGenerateAi() {
-    return thisCircle?.ai_enabled === true && !aiUnavailable;
-  }
+    const addNote = el('button', 'btn-ghost small', 'Add note');
+    addNote.type = 'button';
+    addNote.addEventListener('click', openNote);
+    head.appendChild(addNote);
 
-  function formatDateTime(value) {
-    const d = new Date(value);
-    return isNaN(d)
-      ? ''
-      : d.toLocaleString(undefined, {
-        month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: Time.zone
-      });
-  }
-
-  function setAiBusy(busy) {
-    aiBusy = busy;
-    const hidden = !canGenerateAi();
-    if (generateBtn) {
-      generateBtn.hidden = hidden;
-      generateBtn.disabled = busy || aiSettingBusy;
-      generateBtn.textContent = busy ? 'Generating…' : 'Generate summary';
-    }
-    if (handoffBtn) {
-      handoffBtn.hidden = hidden;
-      handoffBtn.disabled = busy || aiSettingBusy;
-    }
-    if (aiSettingBtn) {
-      aiSettingBtn.disabled = busy || aiSettingBusy;
-      aiSettingBtn.textContent = thisCircle.ai_enabled ? 'Disable AI drafts' : 'Enable AI drafts';
-    }
-  }
-
-  function flashStatus(text, isError) {
-    if (!aiStatusEl) return;
-    clearTimeout(aiStatusTimer);
-    aiStatusEl.textContent = text;
-    aiStatusEl.classList.toggle('is-error', !!isError);
-    if (text && !isError) aiStatusTimer = setTimeout(() => { aiStatusEl.textContent = ''; }, 3500);
-  }
-
-  // Turns an Edge Function failure into a message that is safe to show
-  async function functionErrorMessage(error) {
-    try {
-      if (error.context && typeof error.context.json === 'function') {
-        const body = await error.context.json();
-          if (body?.code === 'ai_disabled') {
-            aiUnavailable = true;
-            try {
-              window.sessionStorage.setItem(aiUnavailableKey(), 'true');
-            } catch {
-              // The in-memory flag still applies when storage is unavailable.
-            }
-            setAiBusy(aiBusy);
-            flashStatus(aiMessage(body.code), true);
-          }
-          if (body && Object.hasOwn(AI_ERRORS, body.code)) return aiMessage(body.code);
-      }
-    } catch (_) {
-      // A gateway or network error may have no JSON body.
-    }
-    return aiMessage(error.context?.status === 401 ? 'unauthorized' : undefined);
-  }
-
-  async function requestAi(circle, kind, notes) {
-    const { data, error } = await client.functions.invoke('handoff-brief', {
-      body: { circle_id: circle, kind, notes }
-    });
-    if (error) return { error: await functionErrorMessage(error) };
-    if (data?.verified_generation !== true || typeof data.body !== 'string' || !data.body) {
-      return { error: aiMessage() };
-    }
-
-    aiEntries = [{ ...data, kind }, ...aiEntries.filter(entry => entry.id !== data.id)].slice(0, 20);
-    aiState = 'ready';
-    renderAiList();
-    return { entry: data };
-  }
-
-  async function changeAiSetting() {
-    if (!isOwner() || aiBusy || aiSettingBusy) return;
-    const enabled = !thisCircle.ai_enabled;
-    if (enabled && !window.confirm(
-      'Allow this circle’s members to send reviewed, minimized care notes to Gemini for AI drafts? Enable only after getting consent for sharing.'
-    )) return;
-
-    aiSettingBusy = true;
-    setAiBusy(false);
-    try {
-      const { data, error } = await client.rpc('set_circle_ai_enabled', {
-        p_circle_id: thisCircle.id, p_enabled: enabled
-      });
-      if (error || data !== 'ok') {
-        flashStatus(aiMessage(error ? undefined : data), true);
-      } else {
-        thisCircle.ai_enabled = enabled;
-        if (aiUnavailable) flashStatus(aiMessage('ai_disabled'), true);
-        else flashStatus(enabled ? 'AI drafts are enabled for this circle.' : 'AI drafts are disabled for this circle.');
-      }
-    } catch {
-      flashStatus(aiMessage(), true);
-    } finally {
-      aiSettingBusy = false;
-      setAiBusy(false);
-    }
-  }
-
-  function renderAiList() {
-    if (!aiListEl) return;
-    aiListEl.replaceChildren();
-
-    if (aiState === 'loading') {
-      aiListEl.appendChild(el('p', 'empty', 'Loading…'));
-      return;
-    }
-    if (aiState === 'error') {
-      aiListEl.appendChild(el('p', 'empty', aiError));
-      return;
-    }
-    if (!aiEntries.length) {
-      aiListEl.appendChild(el('p', 'empty', 'No summaries yet'));
-      return;
-    }
-
-    const list = el('ul', 'ai-entries');
-    aiEntries.forEach(entry => {
-      const item = el('li', 'ai-entry');
-      const meta = el('div', 'ai-meta');
-      meta.append(
-        el('span', 'ai-kind', KIND_LABEL[entry.kind] || 'Summary'),
-        el('span', '', formatDateTime(entry.created_at))
-      );
-      item.appendChild(meta);
-      if (entry.verified_generation) {
-        item.append(el('p', 'hint', 'AI-generated draft. Not medical advice.'), el('div', 'ai-body', entry.body));
-      } else {
-        const history = document.createElement('details');
-        history.append(el('summary', '', 'Unverified historical draft. Not medical advice.'), el('div', 'ai-body', entry.body));
-        item.appendChild(history);
-      }
-      list.appendChild(item);
-    });
-    aiListEl.appendChild(list);
-  }
-
-  async function loadAiLog() {
-    aiState = 'loading';
-    renderAiList();
-
-    const { data, error } = await client
-      .from('ai_log')
-      .select('id, kind, body, created_at, verified_generation')
-      .eq('circle_id', thisCircle.id)
-      .order('created_at', { ascending: false })
-      .limit(20);
-
-    if (error) {
-      aiError = 'Couldn’t load the AI log. Try refreshing the page.';
-      aiState = 'error';
-    } else {
-      aiEntries = data;
-      aiState = 'ready';
-    }
-    renderAiList();
-  }
-
-  function aiLogCard() {
-    const { section, head } = card('Latest summary');
-    section.classList.add('slot', 'slot-ai');
-
-    const actions = el('div', 'panel-actions');
-
-    const addNoteBtn = el('button', 'btn-ghost small', 'Add note');
-    addNoteBtn.type = 'button';
-    addNoteBtn.addEventListener('click', openNote);
-
-    generateBtn = el('button', 'btn-solid small', 'Generate summary');
-    generateBtn.type = 'button';
-    generateBtn.addEventListener('click', () => openBrief('summary'));
-
-    actions.append(addNoteBtn, generateBtn);
-    setAiBusy(aiBusy);
-    head.appendChild(actions);
-
-    aiStatusEl = el('p', 'ai-status');
-    aiStatusEl.setAttribute('role', 'status');
-    if (aiUnavailable) flashStatus(aiMessage('ai_disabled'), true);
-    aiListEl = el('div', 'ai-list');
-    section.append(aiStatusEl, aiListEl);
-
-    renderAiList();
+    noteStatus = el('p', 'panel-status');
+    noteStatus.setAttribute('role', 'status');
+    notesPanel = el('div', 'panel-content');
+    notesPanel.setAttribute('aria-live', 'polite');
+    notesPanel.appendChild(el('p', 'empty', 'Loading notes…'));
+    section.append(noteStatus, notesPanel);
     return section;
   }
 
-  /* ----- Handoff brief dialog ----- */
-
-  const briefDialog = document.getElementById('brief-dialog');
-  const briefStatus = document.getElementById('brief-status');
-  const briefText = document.getElementById('brief-text');
-  const briefCopy = document.getElementById('brief-copy');
-  const briefDone = document.getElementById('brief-done');
-  const briefTitle = document.getElementById('brief-dialog-title');
-  const briefPreview = el('div', 'handoff-preview');
-  const briefSend = el('button', 'btn-solid', 'Send to AI');
-  briefSend.type = 'button';
-  briefSend.hidden = true;
-  briefText.before(briefPreview);
-  briefDone.before(briefSend);
-  let activePreview = null;
-
-  function previewError(code) {
-    briefStatus.textContent = aiMessage(code);
-    briefStatus.classList.add('is-error');
-  }
-
-  async function openBrief(kind) {
-    if (!canGenerateAi() || aiBusy || aiSettingBusy || briefDialog.open) return;
-    const session = { kind, circleId: thisCircle.id, notes: null };
-    activePreview = session;
-    briefTitle.textContent = KIND_LABEL[kind];
-    briefText.textContent = '';
-    briefPreview.replaceChildren();
-    briefStatus.textContent = 'Loading preview…';
-    briefStatus.classList.remove('is-error');
-    briefCopy.disabled = true;
-    briefCopy.hidden = true;
-    briefCopy.textContent = 'Copy';
-    briefDone.textContent = 'Cancel';
-    briefSend.hidden = true;
-    briefDialog.showModal();
+  async function loadNotes() {
+    const request = ++notesRequest;
+    const panel = notesPanel;
+    panel.setAttribute('aria-busy', 'true');
 
     try {
-      const { firstCharacters, loadHandoffNotes } = await import('../supabase/functions/_shared/handoff-content.mjs');
-      const result = await loadHandoffNotes(client, session.circleId);
-      if (activePreview !== session || !briefDialog.open) return;
-      if (result.code) {
-        previewError(result.code);
+      const { data: notes, error } = await client
+        .from('care_notes')
+        .select('id, author_id, body, created_at')
+        .eq('circle_id', thisCircle.id)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(5);
+      if (request !== notesRequest) return;
+      if (error) throw error;
+
+      if (!notes.length) {
+        panel.replaceChildren(el('p', 'empty', 'No notes yet.'));
         return;
       }
-      session.notes = result.notes;
-      const count = result.notes.length;
-      briefStatus.textContent = count + (count === 1 ? ' note will be sent to Gemini.' : ' notes will be sent to Gemini.');
-      const list = el('ol', 'handoff-preview-notes');
-      for (const note of result.notes) {
-        const item = document.createElement('li');
-        const date = el('time', '', note.date);
-        date.dateTime = note.date;
-        const excerpt = firstCharacters(note.text, 80);
-        item.append(date, el('p', '', excerpt === note.text ? excerpt : excerpt + '…'));
-        if (excerpt !== note.text) {
-          const more = document.createElement('details');
-          more.append(el('summary', '', 'Show full text to be sent'), el('p', '', note.text));
-          item.appendChild(more);
+
+      const authorIds = [...new Set(notes.map(note => note.author_id).filter(Boolean))];
+      const names = new Map();
+      if (authorIds.length) {
+        const { data: profiles } = await client.from('profiles').select('id, full_name').in('id', authorIds);
+        for (const profile of profiles || []) {
+          names.set(profile.id, profile.full_name?.trim().split(/\s+/, 1)[0]);
         }
+      }
+      if (request !== notesRequest) return;
+
+      const list = el('ul', 'note-entries');
+      for (const note of notes) {
+        const name = el('strong', '', names.get(note.author_id) || 'Member');
+        const time = el('time', '', noteDateFormat.format(new Date(note.created_at)));
+        time.dateTime = note.created_at;
+        const item = el('li', 'note-entry');
+        const meta = el('div', 'note-meta');
+        meta.append(name, time);
+        item.append(meta, el('p', 'note-text', note.body));
         list.appendChild(item);
       }
-      briefPreview.replaceChildren(list);
-      briefSend.hidden = false;
-      briefDone.focus();
+      panel.replaceChildren(list);
     } catch {
-      if (activePreview === session && briefDialog.open) previewError('preview_unavailable');
+      if (request === notesRequest) panel.replaceChildren(el('p', 'empty', 'Couldn’t load notes.'));
+    } finally {
+      if (request === notesRequest) panel.removeAttribute('aria-busy');
     }
   }
-
-  briefSend.addEventListener('click', async () => {
-    const session = activePreview;
-    if (!session?.notes || !canGenerateAi() || aiBusy || aiSettingBusy || !briefDialog.open) return;
-    const notes = session.notes;
-    session.notes = null;
-    briefSend.hidden = true;
-    briefDone.textContent = 'Close';
-    briefPreview.replaceChildren();
-    briefStatus.textContent = 'Writing the draft…';
-    setAiBusy(true);
-    try {
-      const result = await requestAi(session.circleId, session.kind, notes);
-      if (activePreview !== session || !briefDialog.open) return;
-      if (result.error) {
-        briefStatus.textContent = result.error;
-        briefStatus.classList.add('is-error');
-        return;
-      }
-      briefStatus.textContent = '';
-      briefText.textContent = result.entry.body;
-      briefCopy.hidden = false;
-      briefCopy.disabled = false;
-    } catch {
-      if (activePreview === session && briefDialog.open) previewError();
-    } finally {
-      setAiBusy(false);
-    }
-  });
-
-  if (handoffBtn) handoffBtn.addEventListener('click', () => openBrief('handoff_brief'));
-  document.getElementById('brief-close').addEventListener('click', () => briefDialog.close());
-  briefDone.addEventListener('click', () => briefDialog.close());
-  briefDialog.addEventListener('close', () => {
-    if (briefDialog.open) return;
-    activePreview = null;
-    briefPreview.replaceChildren();
-    briefText.textContent = '';
-    briefSend.hidden = true;
-  });
-  briefDialog.addEventListener('click', e => {
-    if (e.target === briefDialog) briefDialog.close();
-  });
-
-  briefCopy.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(briefText.textContent);
-      briefCopy.textContent = 'Copied';
-    } catch (_) {
-      briefCopy.textContent = 'Select the text and copy';
-    }
-    setTimeout(() => { briefCopy.textContent = 'Copy'; }, 2000);
-  });
 
   /* ----- Add care note dialog ----- */
 
@@ -519,15 +247,14 @@
     }
 
     noteDialog.close();
-    flashStatus('Note saved.');
+    clearTimeout(noteStatusTimer);
+    noteStatus.textContent = 'Note saved.';
+    noteStatusTimer = setTimeout(() => { noteStatus.textContent = ''; }, 3500);
+    loadNotes();
   });
 
   /* ---------- Shifts: who's on duty + volunteering board ---------- */
 
-  const SLOT_INFO = {
-    morning: { name: 'Morning shift', time: '7:00 AM – 3:00 PM', order: 0 },
-    evening: { name: 'Evening shift', time: '3:00 PM – 10:00 PM', order: 1 }
-  };
   const BOARD_DAYS = 14;
   const BOARD_PREVIEW_LIMIT = 3;
 
@@ -545,10 +272,6 @@
     return Time.manilaToday(date);
   }
 
-  function currentSlot(now) {
-    return Time.currentSlot(now);
-  }
-
   function nameOf(row) {
     const name = row.assigned_name?.trim() || row.profiles?.full_name?.trim();
     if (row.assigned_to && currentUser && row.assigned_to === currentUser.id) {
@@ -559,41 +282,38 @@
     return name || 'Member';
   }
 
-  function setDuty(name, slot, now) {
+  function setDuty(name, shift, now) {
     if (!dutyText || !dutyDot) return;
     dutyText.textContent = name || 'No one assigned';
     dutyDot.classList.toggle('on', !!name);
-    const shift = name && Time.slots[slot];
-    dutyProgress.hidden = !shift;
-    dutyHours.hidden = !shift;
+    const active = name && shift;
+    dutyProgress.hidden = !active;
+    dutyHours.hidden = !active;
     dutyOpenShifts.hidden = !!name;
-    if (shift) {
-      dutyProgress.max = (shift.to - shift.from) * 60;
-      dutyProgress.value = Time.manilaNow(now).minutes - shift.from * 60;
-      dutyHours.textContent = SLOT_INFO[slot].time;
+    if (active) {
+      dutyProgress.max = Math.round((+Time.shiftEnd(shift) - +Time.shiftStart(shift)) / 60000);
+      dutyProgress.value = Math.floor((+now - +Time.shiftStart(shift)) / 60000);
+      dutyHours.textContent = Time.shiftRange(shift);
     }
   }
 
   async function loadDuty() {
     if (!thisCircle) return;
     const now = Time.now();
-    const slot = currentSlot(now);
-    if (!slot) { setDuty(null); return; }
-
     const { data, error } = await client
       .from('shifts')
-      .select('assigned_to, assigned_name, profiles:assigned_to(full_name)')
+      .select('shift_date, starts_at, ends_at, assigned_to, assigned_name, profiles:assigned_to(full_name)')
       .eq('circle_id', thisCircle.id)
-      .eq('shift_date', localYmd(now))
-      .eq('slot', slot)
-      .not('assigned_to', 'is', null)
-      .limit(1);
+      .gte('shift_date', Time.addDays(localYmd(now), -1)) // a night shift can have started yesterday
+      .lte('shift_date', localYmd(now))
+      .not('assigned_to', 'is', null);
 
     if (error) {
       console.error('Could not load who is on duty:', error);
       return; // keep whatever is shown rather than claiming no one is on duty
     }
-    setDuty(data && data.length ? nameOf(data[0]) : null, slot, now);
+    const active = data.find(row => Time.isOnDuty(row, now));
+    setDuty(active ? nameOf(active) : null, active, now);
   }
 
   function boardStatus(text, isError) {
@@ -672,13 +392,12 @@
 
     const list = el('ul', 'board-list');
     rows.slice(0, BOARD_PREVIEW_LIMIT).forEach(row => {
-      const info = SLOT_INFO[row.slot];
       const item = el('li', 'board-item');
 
       const text = el('div', 'board-text');
       text.append(
         el('strong', '', boardDayLabel(row.shift_date)),
-        el('span', 'muted', info.name + ' · ' + info.time)
+        el('span', 'muted', Time.shiftPeriod(row) + ' shift · ' + Time.shiftRange(row))
       );
 
       const button = el('button', 'btn-solid small', 'Volunteer');
@@ -706,7 +425,7 @@
 
     const { data, error } = await client
       .from('shifts')
-      .select('id, shift_date, slot, assigned_to, assigned_name')
+      .select('id, shift_date, starts_at, ends_at, assigned_to, assigned_name')
       .eq('circle_id', thisCircle.id)
       .is('assigned_to', null)
       .gte('shift_date', start)
@@ -722,7 +441,7 @@
     } else {
       boardRows = data.slice().sort((a, b) =>
         a.shift_date === b.shift_date
-          ? SLOT_INFO[a.slot].order - SLOT_INFO[b.slot].order
+          ? a.starts_at.localeCompare(b.starts_at)
           : (a.shift_date < b.shift_date ? -1 : 1)
       );
       boardState = 'ready';
@@ -740,9 +459,9 @@
     calendarLink.href = 'calendar.html';
     head.appendChild(calendarLink);
 
-    boardStatusEl = el('p', 'ai-status');
+    boardStatusEl = el('p', 'panel-status');
     boardStatusEl.setAttribute('role', 'status');
-    boardListEl = el('div', 'ai-list');
+    boardListEl = el('div', 'panel-content');
     section.append(boardStatusEl, boardListEl);
 
     renderBoard(boardRows, false);
@@ -770,7 +489,7 @@
     window.KalinTodo.mount(todo, thisCircle, currentUser.id);
     grid.append(
       todo.section,
-      aiLogCard(),
+      notesCard(),
       medicationSlot(),
       boardCard()
     );
@@ -827,7 +546,6 @@
     shift.append(duty, dutyProgress, dutyHours, dutyOpenShifts);
 
     const actions = el('div', 'hero-actions');
-    if (handoffBtn) actions.appendChild(handoffBtn);
     const owner = isOwner();
     const isMember = (thisCircle.circle_members || []).some(member =>
       member.user_id === currentUser.id && member.role === 'member'
@@ -852,6 +570,7 @@
     const heading = el('div', 'circle-heading');
     heading.appendChild(el('h1', 'hero-title', thisCircle.name + '’s care circle'));
     if (thisCircle.description) heading.appendChild(el('p', 'hero-desc', thisCircle.description));
+    root.removeAttribute('aria-busy');
     page.append(heading, headerCard(), circleGrid());
     root.replaceChildren(page);
   }
@@ -859,8 +578,13 @@
   /* ---------- Load ---------- */
 
   async function load() {
+    showLoading();
     const user = await window.kalinReady;
-    if (!user || !client) return;
+    if (!user || !client) {
+      root.removeAttribute('aria-busy');
+      root.replaceChildren();
+      return;
+    }
 
     if (!circleId) {
       return showMessage('No circle selected', 'Pick a circle from the sidebar or the Home page.', true);
@@ -868,7 +592,7 @@
 
     const { data, error } = await client
       .from('circles')
-      .select('id, name, description, created_by, created_at, is_active, ai_enabled, circle_members(user_id, role, joined_at)')
+      .select('id, name, description, created_by, created_at, is_active, circle_members(user_id, role, joined_at)')
       .eq('id', circleId)
       .maybeSingle();
 
@@ -882,18 +606,13 @@
 
     thisCircle = data;
     try {
-      aiUnavailable ||= window.sessionStorage.getItem(aiUnavailableKey()) === 'true';
-    } catch {
-      // Storage may be unavailable.
-    }
-    try {
       window.localStorage.setItem('kalin.lastCircle', circleId);
     } catch (_) {
       // The current page remains usable without persistent storage.
     }
     document.getElementById('circle-back-link').hidden = false;
     render();
-    loadAiLog();
+    loadNotes();
     loadDuty();
     loadBoard();
     Time.onMinute(() => {

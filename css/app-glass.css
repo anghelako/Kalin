@@ -1,0 +1,323 @@
+/* Circle and Calendar predate app-v2, which also sets layout rules. */
+html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
+  --glass-strength: 1;
+  --glass-level: clamp(0, var(--glass-strength), 1);
+  --glass-rgb: 255 255 255;
+  --glass-bg: rgb(var(--glass-rgb) / calc(1 - .20 * var(--glass-level)));
+  --glass-bg-strong: rgb(var(--glass-rgb) / calc(1 - .08 * var(--glass-level)));
+  /* Inset and outer 1px edges leave the original box dimensions intact. */
+  --glass-border: inset 0 0 0 1px rgb(255 255 255 / .6), 0 0 0 1px rgb(8 18 36 / .08);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / .8);
+  --glass-blur: calc(var(--glass-blur-base) * var(--glass-level));
+  --glass-blur-base: 14px;
+  --glass-filter: blur(var(--glass-blur)) saturate(1.2);
+  --glass-dialog-filter: blur(calc(6px * var(--glass-level)));
+  --glass-backdrop: rgb(8 18 36 / .32);
+  --glass-focus: rgb(67 106 171 / .23);
+  --shadow-1: 0 8px 24px rgb(8 18 36 / .07);
+  --shadow-2: 0 14px 38px rgb(8 18 36 / .12);
+  --glass-blue: rgb(129 151 189 / .22);
+  --glass-lavender: rgb(166 152 201 / .17);
+  --glass-mint: rgb(147 201 187 / .18);
+  --glass-third-blob: radial-gradient(ellipse at 42% 92%, var(--glass-mint), transparent 48%);
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --dur-1: 160ms;
+  --dur-2: 280ms;
+  --dur-3: 520ms;
+  --glass-stagger: 40ms;
+  isolation: isolate;
+
+  &::before {
+    content: "";
+    position: fixed;
+    inset: -8%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse at 15% 20%, var(--glass-blue), transparent 46%),
+      radial-gradient(ellipse at 88% 28%, var(--glass-lavender), transparent 43%),
+      var(--glass-third-blob);
+    will-change: transform;
+    animation: kalin-glass-drift 52s ease-in-out infinite alternate;
+  }
+
+  & :is(.app-error, .phl-notice) {
+    background-color: var(--app-bg);
+  }
+
+  & .topbar :is(.today-date, .today, #crc-summary, .phl-summary) {
+    color: var(--glass-heading-meta, #4a566e);
+  }
+
+  & .app-header > :is(.brand-mark, .nav, .app-account),
+  & :is(
+    .side, .home-card, .panel, .page-state, .cal-panel, .rx-card,
+    .rx-stat:not(.rx-stat-low, .rx-stat-out, .rx-stat-soon),
+    .crc-card:not(.crc-skeleton), .circle-card:not(.home-circle-pending), .circle-state
+  ),
+  & #circles.home-card {
+    background-color: var(--glass-bg);
+    box-shadow: var(--glass-highlight), var(--glass-border), var(--shadow-1);
+    -webkit-backdrop-filter: var(--glass-card-filter, var(--glass-filter));
+    backdrop-filter: var(--glass-card-filter, var(--glass-filter));
+  }
+
+  & :is(#profile-actions, #notification-panel),
+  & :is(.settings-menu, .view-panel, .home-filter-options),
+  & dialog:is(
+    #circle-dialog, #edit-dialog, #note-dialog, #todo-dialog,
+    #shift-dialog, #shift-edit-dialog, #shift-clear-dialog, #med-dialog,
+    #item-dialog, #stock-dialog, #history-dialog
+  ) {
+    --muted: var(--glass-menu-muted, #4a566e);
+    background-color: var(--glass-bg-strong);
+    box-shadow: var(--glass-highlight), var(--glass-border), var(--shadow-2);
+    -webkit-backdrop-filter: var(--glass-menu-filter, var(--glass-filter));
+    backdrop-filter: var(--glass-menu-filter, var(--glass-filter));
+  }
+
+  & dialog:is(
+    #circle-dialog, #edit-dialog, #note-dialog, #todo-dialog,
+    #shift-dialog, #shift-edit-dialog, #shift-clear-dialog, #med-dialog,
+    #item-dialog, #stock-dialog, #history-dialog
+  ) {
+    &[open] { animation: kalin-glass-dialog var(--dur-2) var(--ease-out); }
+    &::backdrop {
+      background: var(--glass-backdrop, rgb(8 18 36 / .32));
+      -webkit-backdrop-filter: var(--glass-dialog-filter, none);
+      backdrop-filter: var(--glass-dialog-filter, none);
+    }
+  }
+
+  & :is(.circle-hero, .home-brief) {
+    position: relative;
+    isolation: isolate;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .19), var(--shadow-1);
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      pointer-events: none;
+      background: linear-gradient(rgb(255 255 255 / .07), transparent 65%);
+    }
+  }
+
+  /* A filtered panel creates a stacking context. Keep open menus above adjacent cards. */
+  & .home-card:has(.home-filter-options:not([hidden])),
+  & .circle-hero:has(.settings-menu:not([hidden])) { z-index: 2; }
+
+  &.kalin-enter {
+    & :where(
+      .home-card, .home-brief, .home-attention-row, .home-shift-row, .home-circle-row,
+      .home-activity-row, .request-row, .circle-heading, .circle-hero, .panel,
+      .page-state, .cal-panel, .rx-card, .rx-stat, .rx-dose, .todo-row,
+      .board-item, .note-entry, .circle-card, .crc-card:not(.crc-skeleton)
+    ):not(:focus-within) {
+      --glass-index: 0;
+      animation: kalin-glass-rise var(--dur-3) var(--ease-out)
+        calc(var(--glass-index) * var(--glass-stagger)) backwards;
+
+      &:nth-child(2) { --glass-index: 1; }
+      &:nth-child(3) { --glass-index: 2; }
+      &:nth-child(4) { --glass-index: 3; }
+      &:nth-child(5) { --glass-index: 4; }
+      &:nth-child(6) { --glass-index: 5; }
+      &:nth-child(7) { --glass-index: 6; }
+      &:nth-child(8) { --glass-index: 7; }
+    }
+
+    & .app-header > :is(.brand-mark, .nav, .app-account):not(:focus-within) {
+      animation: kalin-glass-down var(--dur-3) var(--ease-out) backwards;
+    }
+
+    & .side:not(:focus-within) {
+      animation: kalin-glass-rail var(--dur-3) var(--ease-out) backwards;
+    }
+
+    & .home-ring-arc {
+      animation: kalin-glass-arc var(--dur-3) var(--ease-out) backwards;
+    }
+  }
+
+  & :is(.circle-skel, .crc-skeleton) {
+    position: relative;
+    overflow: hidden;
+    background: var(--field);
+    animation: none;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(105deg, transparent 25%, rgb(255 255 255 / .42), transparent 75%);
+      opacity: 0;
+      animation: kalin-glass-shimmer 1.2s var(--ease-out) 3;
+    }
+  }
+
+  & :is(#notif .dot:not([hidden]), .duty-dot.on, .crc-duty-dot.on) {
+    animation: kalin-glass-pulse .85s ease-in-out 3;
+  }
+
+  & :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+    box-shadow: 0 0 0 5px var(--glass-focus);
+  }
+
+  @media (hover: hover) {
+    & :is(.home-card, .panel, .rx-card, .circle-card:not(.home-circle-pending), .crc-card:not(.crc-skeleton)),
+    & #circles.home-card {
+      transition: transform var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out);
+
+      &:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--glass-highlight), var(--glass-border), var(--shadow-2);
+      }
+    }
+
+    & :is(button:enabled, .btn-ghost:not(.crc-open), .app-header .nav-item:not([aria-disabled]),
+      .side .circle-link:not([aria-disabled]) .swatch) {
+      transition: transform var(--dur-1) var(--ease-out);
+    }
+
+    & :is(
+      .app-header .nav-item:not([aria-disabled]):hover, .seg-tab:enabled:hover,
+      .side .circle-link:not([aria-disabled]):hover .swatch
+    ) { transform: scale(1.035); }
+
+    & :is(button:enabled, .btn-ghost:not(.crc-open), .app-header .nav-item:not([aria-disabled])):active {
+      transform: scale(.98);
+    }
+
+    & :is(.app-header .nav-item.active:not([aria-disabled]), dialog .seg-tab[aria-selected="true"]) {
+      position: relative;
+      isolation: isolate;
+      background-color: transparent;
+
+      &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        background: var(--glass-tab-fill, var(--navy-900));
+        pointer-events: none;
+        animation: kalin-glass-tab var(--dur-1) var(--ease-out);
+      }
+    }
+  }
+
+  @media (max-width: 680px) {
+    --glass-blur-base: 8px;
+    --glass-card-filter: none;
+    --glass-menu-filter: var(--glass-filter);
+    --glass-dialog-filter: none;
+    --glass-third-blob: none;
+    --glass-stagger: 16ms;
+
+    & .app-header > .nav { --glass-card-filter: var(--glass-filter); }
+    & dialog { --glass-menu-filter: none; }
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    --glass-bg: rgb(var(--glass-rgb) / .96);
+    --glass-bg-strong: var(--glass-bg);
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    --glass-bg: rgb(var(--glass-rgb));
+    --glass-bg-strong: var(--glass-bg);
+    --glass-filter: none;
+    --glass-dialog-filter: none;
+    --glass-border: inset 0 0 0 1px var(--glass-contrast-edge, #64708a);
+    --glass-highlight: inset 0 0 0 transparent;
+
+    &::before { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &, &::before, & *, & *::before, & *::after, & dialog::backdrop {
+      animation: none !important;
+      transition: none !important;
+    }
+
+    &::before { will-change: auto; }
+
+    & :is(.home-card, .panel, .rx-card, .circle-card:not(.home-circle-pending), .crc-card:not(.crc-skeleton)):hover,
+    & #circles.home-card:hover,
+    & :is(
+      .app-header .nav-item:not([aria-disabled]):hover, .seg-tab:enabled:hover,
+      .side .circle-link:not([aria-disabled]):hover .swatch,
+      button:enabled:active, .btn-ghost:not(.crc-open):active
+    ) { transform: none; }
+
+  }
+}
+
+html[data-theme="dark"] body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
+  --glass-rgb: 20 28 46;
+  --glass-border: inset 0 0 0 1px rgb(141 180 255 / .14), 0 0 0 1px rgb(8 18 36 / .30);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / .09);
+  --glass-focus: rgb(141 180 255 / .27);
+  --glass-contrast-edge: #9aa7bd;
+  --glass-menu-muted: #b3bfd4;
+  --glass-heading-meta: #b3bfd4;
+  --glass-blue: rgb(86 131 208 / .22);
+  --glass-lavender: rgb(122 111 171 / .17);
+  --glass-mint: rgb(45 156 140 / .14);
+
+  & dialog .seg-tab[aria-selected="true"]:hover { --glass-tab-fill: var(--navy-800); }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    --glass-border: inset 0 0 0 1px var(--glass-contrast-edge);
+    --glass-highlight: inset 0 0 0 transparent;
+  }
+}
+
+@keyframes kalin-glass-drift {
+  from { transform: translate(-2%, -1%) scale(1.02); }
+  to { transform: translate(2%, 1%) scale(1.06); }
+}
+
+@keyframes kalin-glass-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes kalin-glass-down {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes kalin-glass-rail {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Interpolate to each SVG arc's existing dash array. An offset alone rotates the dash. */
+@keyframes kalin-glass-arc {
+  from { stroke-dasharray: 0 1; }
+}
+
+@keyframes kalin-glass-shimmer {
+  from { transform: translateX(-100%); opacity: 0; }
+  35%, 65% { opacity: 1; }
+  to { transform: translateX(100%); opacity: 0; }
+}
+
+@keyframes kalin-glass-dialog {
+  from { opacity: 0; transform: scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes kalin-glass-pulse {
+  50% { transform: scale(1.18); opacity: .76; }
+}
+
+@keyframes kalin-glass-tab {
+  from { opacity: .85; }
+  to { opacity: 1; }
+}

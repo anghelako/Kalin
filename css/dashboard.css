@@ -507,10 +507,11 @@ body.app {
 
 #circle-dialog,
 #edit-dialog,
-#brief-dialog,
 #note-dialog,
 #todo-dialog,
 #shift-dialog,
+#shift-edit-dialog,
+#shift-clear-dialog,
 #med-dialog,
 #item-dialog,
 #stock-dialog,
@@ -540,7 +541,6 @@ body.app {
 
 #circle-form,
 #edit-form,
-#brief-form,
 #note-form,
 #todo-form,
 #shift-form,
@@ -568,10 +568,11 @@ body.app {
 
 #circle-dialog .dlg-foot,
 #edit-dialog .dlg-foot,
-#brief-dialog .dlg-foot,
 #note-dialog .dlg-foot,
 #todo-dialog .dlg-foot,
 #shift-dialog .dlg-foot,
+#shift-edit-dialog .dlg-foot,
+#shift-clear-dialog .dlg-foot,
 #med-dialog .dlg-foot,
 #item-dialog .dlg-foot,
 #stock-dialog .dlg-foot,
@@ -676,10 +677,11 @@ body.app {
 
   #circle-dialog .dlg-foot,
   #edit-dialog .dlg-foot,
-  #brief-dialog .dlg-foot,
   #note-dialog .dlg-foot,
   #todo-dialog .dlg-foot,
   #shift-dialog .dlg-foot,
+  #shift-edit-dialog .dlg-foot,
+  #shift-clear-dialog .dlg-foot,
   #med-dialog .dlg-foot,
   #item-dialog .dlg-foot,
   #stock-dialog .dlg-foot,
@@ -915,6 +917,11 @@ body.app {
   font: 600 13.5px var(--body);
   cursor: pointer;
   transition: background .15s, color .15s, box-shadow .15s;
+
+  &:hover:not([aria-selected="true"]) {
+    background: var(--field);
+    color: var(--ink);
+  }
 
   &[aria-selected="true"] {
     background: #fff;

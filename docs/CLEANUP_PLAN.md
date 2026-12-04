@@ -53,10 +53,6 @@ There are 44 KEEP, 17 ARCHIVE, zero DELETE, and zero ASK entries. No generated j
 | `pharmacy.html` | 14659 | Tracked, modified | `css/pharmacy.css`, `js/home.js`, `js/medication.js` | KEEP | Application page. |
 | `README.md` | 18781 | Tracked | none | KEEP | Project README. |
 | `reset-password.html` | 4671 | Tracked, modified | `js/supabase.js`, `README.md` | KEEP | Application page. |
-| `supabase/functions/_shared/handoff-content.mjs` | 3763 | Untracked | `js/circle.js`, `supabase/functions/handoff-brief/handler.mjs`, `supabase/tests/batch_c_browser.mjs` | KEEP | Shared content used by frontend and Edge code. |
-| `supabase/functions/handoff-brief/handler.mjs` | 10832 | Untracked | `supabase/functions/handoff-brief/index.ts`, `supabase/tests/batch_c_handoff.test.mjs` | KEEP | Handoff Edge Function source or handler. |
-| `supabase/functions/handoff-brief/index.ts` | 304 | Untracked | `README.md` | KEEP | Handoff Edge Function source or handler. |
-| `supabase/functions/home-digest/index.ts` | 295 | Tracked, modified | none | KEEP | Deployed 410 stub pending undeployment confirmation. |
 | `supabase/migrations/0000_baseline.sql` | 59964 | Untracked | none | KEEP | Migration baseline. |
 | `supabase/migrations/20261123090000_batch_a_hardening.sql` | 10389 | Untracked | none | KEEP | Versioned Batch A, B, or C migration. |
 | `supabase/migrations/20261123100000_batch_b_behavior.sql` | 21443 | Untracked | none | KEEP | Versioned Batch A, B, or C migration. |
@@ -70,7 +66,6 @@ There are 44 KEEP, 17 ARCHIVE, zero DELETE, and zero ASK entries. No generated j
 | `supabase/tests/batch_b_concurrency.mjs` | 6711 | Untracked | none | ARCHIVE | Batch B database concurrency harness. |
 | `supabase/tests/batch_c_ai_privacy.sql` | 6179 | Untracked | none | ARCHIVE | Batch C database privacy checks. |
 | `supabase/tests/batch_c_browser.mjs` | 15924 | Untracked | none | ARCHIVE | Batch C mock browser harness explicitly selected for archiving. |
-| `supabase/tests/batch_c_handoff.test.mjs` | 9584 | Untracked | none | KEEP | Passing pure-JS suite retained by request. |
 | `supabase/tests/batch_c_reservation_races.mjs` | 4375 | Untracked | none | ARCHIVE | Batch C database reservation race harness. |
 | `tests/batch-b-frontend.test.cjs` | 18148 | Untracked | none | KEEP | Passing pure-JS suite retained by request. |
 

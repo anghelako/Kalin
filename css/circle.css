@@ -339,7 +339,7 @@
 .slot-todo { grid-column: 1 / 3; grid-row: 1; min-width: 0; }
 .slot-meds { grid-column: 1; grid-row: 2; }
 .slot-board { grid-column: 2; grid-row: 2; }
-.slot-ai { grid-column: 3; grid-row: 1 / 3; }
+.slot-notes { grid-column: 3; grid-row: 1 / 3; }
 
 @media (max-width: 900px) {
   .circle-slots {
@@ -350,25 +350,9 @@
   .slot-todo,
   .slot-meds,
   .slot-board,
-  .slot-ai {
+  .slot-notes {
     grid-column: 1;
     grid-row: auto;
-  }
-}
-
-.btn-handoff {
-  height: 44px;
-  padding: 0 20px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #fff;
-  color: var(--ink);
-  font: 600 14px var(--body);
-  cursor: pointer;
-  transition: background .15s;
-
-  &:hover {
-    background: var(--field);
   }
 }
 
@@ -436,7 +420,7 @@
   color: var(--danger);
 }
 
-/* AI log, handoff brief, notes */
+/* Panel messages and notes */
 
 .panel-actions {
   display: flex;
@@ -451,7 +435,7 @@
   font-size: 13px;
 }
 
-.ai-status {
+.panel-status {
   min-height: 0;
   margin: 0;
   color: var(--teal);
@@ -466,14 +450,14 @@
   }
 }
 
-.ai-list {
+.panel-content {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
 }
 
-.ai-entries {
+.note-entries {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -482,74 +466,34 @@
   list-style: none;
 }
 
-.ai-entry {
+.note-entry {
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--field);
 }
 
-.ai-meta {
+.note-meta {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 8px;
   color: var(--muted);
   font-size: 12px;
 }
 
-.ai-kind {
+.note-meta strong {
   color: var(--ink);
   font-weight: 700;
 }
 
-.ai-body,
-.brief-text {
+.note-text {
   font-size: 14px;
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.brief-text:empty {
-  display: none;
-}
-
-#brief-dialog [hidden] {
-  display: none;
-}
-
-.handoff-preview-notes {
-  display: grid;
-  gap: 12px;
-  margin: 0 0 12px;
-  padding-inline-start: 24px;
-}
-
-.handoff-preview-notes time,
-.handoff-preview-notes summary {
-  font-size: 0.875rem;
-}
-
-.handoff-preview-notes p {
-  margin: 4px 0;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-.brief-status {
-  margin: 0;
-  color: var(--muted);
-  font-size: 14px;
-
-  &:empty {
-    display: none;
-  }
-
-  &.is-error {
-    color: var(--danger);
-  }
 }
 
 .note-input {
@@ -566,16 +510,6 @@
     outline: 2px solid var(--mint);
     background: #fff;
   }
-}
-
-/* The AI log column is narrow: stack its header and keep buttons on one line */
-.slot-ai .panel-head {
-  flex-direction: column;
-  align-items: stretch;
-}
-
-.slot-ai .panel-actions {
-  justify-content: flex-start;
 }
 
 .btn-ghost.small,

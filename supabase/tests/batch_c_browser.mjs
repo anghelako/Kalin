@@ -40,8 +40,8 @@ function mockClient({ ids, member = false }) {
     medication_doses: [],
     circle_tasks: [{ id: 'task', circle_id: ids.circle, title: 'Synthetic task', due_date: '2037-03-05', is_done: false }],
     shifts: [
-      { id: 'open', circle_id: ids.circle, shift_date: '2037-03-07', assigned_to: null, slot: 'evening' },
-      { id: 'covered', circle_id: ids.circle, shift_date: '2037-03-06', assigned_to: ids.owner, slot: 'evening' }
+      { id: 'open', circle_id: ids.circle, shift_date: '2037-03-07', assigned_to: null, starts_at: '15:00:00', ends_at: '22:00:00' },
+      { id: 'covered', circle_id: ids.circle, shift_date: '2037-03-06', assigned_to: ids.owner, starts_at: '15:00:00', ends_at: '22:00:00' }
     ],
     circle_join_requests: [{
       id: 'request', circle_id: ids.circle, user_id: ids.guest, status: 'pending', circle_name: circle.name,
@@ -87,12 +87,6 @@ function mockClient({ ids, member = false }) {
     lte(key, value) { this.filters.push(row => row[key] <= value); return this; }
     is(key, value) { return this.eq(key, value); }
     not(key, _operator, value) { return this.neq(key, value); }
-    or(expression) {
-      const [, date, slots] = /^shift_date\.gt\.([^,]+),and\(shift_date\.eq\.\1,slot\.in\.\(([^)]+)\)\)$/.exec(expression);
-      const upcoming = slots.split(',');
-      this.filters.push(row => row.shift_date > date || (row.shift_date === date && upcoming.includes(row.slot)));
-      return this;
-    }
     order() { return this; }
     limit(count) { this.count = count; return this; }
     range(start, end) { this.start = start; this.count = end - start + 1; return this; }
