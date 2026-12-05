@@ -192,6 +192,7 @@
     ...AI_ERRORS,
     ai_disabled: 'AI chat isn’t available for this circle yet.',
     invalid_request: 'I couldn’t accept that chat message. Please try describing the app task again.',
+    service_unavailable: 'Care Chat could not read this circle right now. Try again later.',
     cooldown: 'Please wait a moment before sending another message.',
     daily_limit: 'You’ve reached today’s chat limit. Try again tomorrow.'
   };
@@ -342,9 +343,9 @@
     const enabled = !thisCircle.ai_enabled;
     if (enabled && !(await KalinConfirm.ask({
       title: 'Turn on AI features?',
-      message: 'Circle members can send chat messages to Gemini for intent classification and app-help replies. Dose history stays in this app; existing handoff and summary drafts send reviewed, minimized care notes to Gemini. ' +
+      message: 'Circle members can send chat messages to Gemini for intent classification and answers to app and circle-data questions. Dose history stays in this app; existing handoff and summary drafts send reviewed, minimized care notes to Gemini. ' +
         'Care Chat reads only circle records needed to complete the request and asks before saving anything. ' +
-        'Only turn this on after getting consent for sharing.',
+        'It does not provide medical advice. Only turn this on after getting consent for sharing.',
       confirmLabel: 'Turn on AI features',
       tone: 'warning'
     }))) return;

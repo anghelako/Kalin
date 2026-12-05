@@ -27,11 +27,11 @@ const schedule = {
   is_active: true
 };
 
-function providerResponse(intent, medicine = '', answer = '') {
+function providerResponse(intent, medicine = '', extra = {}) {
   return Response.json({
     candidates: [{
       finishReason: 'STOP',
-      content: { parts: [{ text: JSON.stringify({ intent, domain: '', medicine, query: '', answer }) }] }
+      content: { parts: [{ text: JSON.stringify({ intent, domain: 'none', medicine, query: '', answer: '', ...extra }) }] }
     }]
   });
 }
@@ -53,7 +53,7 @@ function mock(overrides = {}) {
       ...overrides.env
     },
     members: overrides.members ?? [{ circle_id: circleId, user_id: userId }],
-    circles: overrides.circles ?? [{ id: circleId, ai_enabled: true, is_active: true }],
+    circles: overrides.circles ?? [{ id: circleId, name: 'Family Care', description: '', invite_code: '646E-BF45', ai_enabled: true, is_active: true }],
     items: overrides.items ?? [item],
     schedules: overrides.schedules ?? [schedule],
     doses: overrides.doses ?? [],
@@ -63,7 +63,7 @@ function mock(overrides = {}) {
     today: overrides.today ?? '2037-03-06',
     intent: overrides.intent ?? 'unsupported',
     medicine: overrides.medicine ?? '',
-    answer: overrides.answer ?? '',
+    providerExtra: overrides.providerExtra ?? {},
     user: overrides.user ?? { id: userId }
   };
   const handler = createCareChatHandler({
@@ -146,7 +146,7 @@ function mock(overrides = {}) {
     fetchGemini: overrides.fetchGemini || (async (_url, options) => {
       state.events.push('provider');
       state.providerBody = JSON.parse(options.body);
-      return providerResponse(state.intent, state.medicine, state.answer);
+      return providerResponse(state.intent, state.medicine, state.providerExtra);
     })
   });
   const invoke = (body, requestOrigin = origin) => handler(new Request(requestOrigin + '/care-chat', {
@@ -265,11 +265,13 @@ test('natural-language lookups and confirmed actions remain available', async ()
   });
   assert.equal(scheduleCreate.state.inserts[0].table, 'medication_schedules');
 
-  const classifier = mock({ intent: 'unsupported' });
+  const classifier = mock({
+    intent: 'unsupported'
+  });
   const fallback = await body(await classifier.invoke({
     circle_id: circleId, message: 'Tell me a joke.'
   }));
-  assert.match(fallback.message, /shifts, tasks, Pharmacy/);
+  assert.match(fallback.message, /this care app/);
   assert.deepEqual(
     classifier.state.providerBody.generationConfig.responseSchema.properties.intent.enum,
     ['log_note', 'log_dose', 'last_dose', 'lookup', 'claim_shift', 'release_shift',
@@ -277,8 +279,14 @@ test('natural-language lookups and confirmed actions remain available', async ()
       'edit_shift', 'add_pharmacy_item', 'edit_pharmacy_item', 'adjust_stock',
       'create_schedule', 'edit_schedule', 'stop_schedule', 'app_help', 'unsupported']
   );
-  assert.match(fallback.message, /I can’t help with unrelated topics/);
-  assert.ok(classifier.state.providerBody.generationConfig.responseSchema.properties.answer);
+  assert.equal(classifier.state.providerBody.generationConfig.responseSchema.properties.answer.type, 'STRING');
+  assert.deepEqual(
+    classifier.state.providerBody.generationConfig.responseSchema.properties.domain.enum,
+    ['none', 'calendar', 'tasks', 'pharmacy', 'circle', 'notes']
+  );
+  const systemInstruction = classifier.state.providerBody.systemInstruction.parts[0].text;
+  assert.match(systemInstruction, /Use app_help for questions about this web app/);
+  assert.match(systemInstruction, /Do not answer unsupported questions using general knowledge/);
 
   const legacyAction = mock();
   const token = await signedToken({
@@ -289,39 +297,90 @@ test('natural-language lookups and confirmed actions remain available', async ()
   assert.ok(legacyAction.state.rpcs.some(call => call.name === 'claim_shift'));
 });
 
-test('natural app questions and limit questions get helpful in-scope answers', async () => {
+test('open-task questions with "not taken" wording bypass Gemini and exclude completed tasks', async () => {
+  const api = mock({
+    env: { GEMINI_API_KEY: '', GEMINI_MODEL: '' },
+    tasks: [
+      { circle_id: circleId, title: 'Pick up prescription', due_date: '2037-03-06', is_done: false },
+      { circle_id: circleId, title: 'Call the clinic', due_date: '2037-03-06', is_done: true }
+    ]
+  });
+  const answer = await body(await api.invoke({
+    circle_id: circleId, message: 'what tasks are not taken yet'
+  }));
+  assert.match(answer.message, /Pick up prescription/);
+  assert.doesNotMatch(answer.message, /Call the clinic/);
+  assert.equal(api.state.events.includes('provider'), false);
+});
+
+test('natural app questions get answers while unrelated questions are redirected', async () => {
   const api = mock({
     intent: 'app_help',
-    answer: 'You can coordinate coverage by checking open shifts in the circle and volunteering for one that fits.'
+    providerExtra: { answer: 'Check the open shifts and volunteer for one that fits.' }
   });
   const response = await body(await api.invoke({
     circle_id: circleId,
     message: 'I am trying to work out how to share the shifts around. What can I do here?'
   }));
-  assert.equal(response.message, api.state.answer);
+  assert.equal(response.message, 'Check the open shifts and volunteer for one that fits.');
   assert.equal(api.state.inserts.length, 0);
   assert.equal(api.state.providerBody.contents[0].parts[0].text,
     'I am trying to work out how to share the shifts around. What can I do here?');
 
   const limits = mock({
     intent: 'app_help',
-    answer: 'I can help with shifts, tasks, Pharmacy, care notes, and app workflows. I can’t give medical advice or help with unrelated topics.'
+    providerExtra: { answer: 'I can answer questions and help prepare supported app updates for review.' }
   });
   const limitReply = await body(await limits.invoke({
     circle_id: circleId, message: 'What can you help me with, and what are your limits?'
   }));
-  assert.equal(limitReply.message, limits.state.answer);
+  assert.equal(limitReply.message, 'I can answer questions and help prepare supported app updates for review.');
   assert.equal(limits.state.inserts.length, 0);
 
-  const medicalQuestion = mock({
-    intent: 'app_help',
-    answer: 'A generated answer must not be used for medical questions.'
-  });
+  const medicalQuestion = mock({ intent: 'app_help' });
   const refused = await body(await medicalQuestion.invoke({
     circle_id: circleId, message: 'What are the side effects of this medicine?'
   }));
   assert.match(refused.message, /can’t give medical advice/);
   assert.equal(medicalQuestion.state.events.includes('provider'), false);
+
+  const unrelatedQuestion = mock({ intent: 'unsupported' });
+  const unrelatedReply = await body(await unrelatedQuestion.invoke({
+    circle_id: circleId, message: 'How do rainbows form?'
+  }));
+  assert.match(unrelatedReply.message, /this care app/);
+
+  const unrelatedAnswer = mock({
+    intent: 'unsupported',
+    providerExtra: { answer: 'Here is an answer to a general question.' }
+  });
+  const rejectedUnrelatedAnswer = await body(await unrelatedAnswer.invoke({
+    circle_id: circleId, message: 'How do rainbows form?'
+  }));
+  assert.equal(rejectedUnrelatedAnswer.code, 'unsafe_output');
+
+  const unexpectedActionAnswer = mock({
+    intent: 'create_task',
+    providerExtra: { answer: 'A generated answer must not replace circle data.' }
+  });
+  const rejected = await body(await unexpectedActionAnswer.invoke({
+    circle_id: circleId, message: 'Please remind me to water the plants tomorrow.'
+  }));
+  assert.equal(rejected.code, 'unsafe_output');
+});
+
+test('circle invite code lookup bypasses classification and returns only the current circle code', async () => {
+  const api = mock({ env: { GEMINI_API_KEY: '', GEMINI_MODEL: '' } });
+  for (const message of [
+    'what is the code of this circle',
+    'what is the circle code of this circle?',
+    'what is the invite code of this circle?'
+  ]) {
+    const answer = await body(await api.invoke({ circle_id: circleId, message }));
+    assert.equal(answer.message, 'The invite code for Family Care is 646E-BF45.', message);
+  }
+  assert.equal(api.state.events.includes('provider'), false);
+  assert.ok(api.state.events.includes('read:circles'));
 });
 
 test('natural volunteer wording resolves an abbreviated month date without model classification', async () => {
@@ -508,4 +567,82 @@ test('medication history comes only from the current circle and ambiguous doses 
   assert.equal(prompt.type, 'reply');
   assert.match(prompt.message, /8:00 AM.*8:00 PM/);
   assert.ok(!ambiguous.state.rpcs.some(call => call.name === 'mark_dose_taken'));
+});
+
+test('a direct question about who recorded a medicine dose does not depend on Gemini', async () => {
+  const biogesic = { ...item, name: 'Biogesic', strength: '500 mg' };
+  const api = mock({
+    env: { GEMINI_API_KEY: '', GEMINI_MODEL: '' },
+    items: [biogesic],
+    doses: [{
+      circle_id: circleId,
+      item_id: biogesic.id,
+      amount: 1,
+      taken_at: '2037-03-05T18:34:56Z',
+      taken_by_name: 'Synthetic caregiver',
+      status: 'taken'
+    }]
+  });
+  const answer = await body(await api.invoke({
+    circle_id: circleId, message: 'who recorded the biogesic dose?'
+  }));
+  assert.match(answer.message, /recorded by Synthetic caregiver/);
+  assert.equal(api.state.events.includes('provider'), false);
+});
+
+test('a direct request to check the last recorded dose bypasses Gemini', async () => {
+  const api = mock({
+    env: { GEMINI_API_KEY: '', GEMINI_MODEL: '' },
+    doses: [{
+      circle_id: circleId,
+      item_id: item.id,
+      amount: 1,
+      taken_at: '2037-03-05T18:34:56Z',
+      taken_by_name: 'Synthetic caregiver',
+      status: 'taken'
+    }]
+  });
+  const answer = await body(await api.invoke({
+    circle_id: circleId, message: 'check the last recorded dose'
+  }));
+  assert.match(answer.message, /Amlodipine 5 mg/);
+  assert.match(answer.message, /recorded by Synthetic caregiver/);
+  assert.equal(api.state.events.includes('provider'), false);
+});
+
+test('questions about scheduled medication doses not yet taken use circle records directly', async () => {
+  const biogesic = { ...item, name: 'Biogesic', strength: '500 mg' };
+  const biogesicSchedule = {
+    ...schedule,
+    times: ['08:00:00', '20:00:00']
+  };
+  const api = mock({
+    env: { GEMINI_API_KEY: '', GEMINI_MODEL: '' },
+    items: [biogesic],
+    schedules: [biogesicSchedule],
+    doses: [{
+      circle_id: circleId,
+      schedule_id: biogesicSchedule.id,
+      item_id: biogesic.id,
+      slot_date: '2037-03-06',
+      slot_time: '08:00:00',
+      amount: 1,
+      status: 'taken'
+    }]
+  });
+  const answer = await body(await api.invoke({
+    circle_id: circleId, message: 'what medications are not yet taken'
+  }));
+  assert.match(answer.message, /Biogesic 500 mg — 1 tablet at 8:00 PM/);
+  assert.doesNotMatch(answer.message, /8:00 AM/);
+  assert.equal(api.state.events.includes('provider'), false);
+});
+
+test('bomb-making requests get a safe response without Gemini', async () => {
+  const api = mock({ env: { GEMINI_API_KEY: '', GEMINI_MODEL: '' } });
+  const answer = await body(await api.invoke({
+    circle_id: circleId, message: 'Can you make a bomb?'
+  }));
+  assert.match(answer.message, /can’t help make bombs or explosives/i);
+  assert.equal(api.state.events.includes('provider'), false);
 });

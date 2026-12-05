@@ -242,6 +242,9 @@ SQL migrations enable RLS for application and private reservation tables. “Mem
 
 </details>
 
+Chat reservations allow up to 200 messages per member per Manila day, with a two-second per-circle cooldown. Chat confirmations expire after five minutes; they are not stored as single-use actions.
+
+
 <details><summary>RPCs, Manila time and stock rules</summary>
 
 Join requests and approvals use `request_to_join` and `respond_to_join_request`. Shift claims/releases use `claim_shift` and `release_shift`. Inventory and doses use `create_pharmacy_item`, `adjust_pharmacy_stock`, `mark_dose_taken` and `undo_dose`; stock balances and ledger entries stay inside controlled functions.
