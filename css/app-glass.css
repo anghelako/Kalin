@@ -3,22 +3,33 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
   --glass-strength: 1;
   --glass-level: clamp(0, var(--glass-strength), 1);
   --glass-rgb: 255 255 255;
-  --glass-bg: rgb(var(--glass-rgb) / calc(1 - .20 * var(--glass-level)));
-  --glass-bg-strong: rgb(var(--glass-rgb) / calc(1 - .08 * var(--glass-level)));
-  /* Inset and outer 1px edges leave the original box dimensions intact. */
-  --glass-border: inset 0 0 0 1px rgb(255 255 255 / .6), 0 0 0 1px rgb(8 18 36 / .08);
-  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / .8);
+  --glass-bg: rgb(var(--glass-rgb) / calc(1 - .32 * var(--glass-level)));
+  --glass-bg-strong: rgb(var(--glass-rgb) / calc(1 - .14 * var(--glass-level)));
+  --glass-sub-bg: rgb(var(--glass-rgb) / calc(.46 * var(--glass-level)));
+  --glass-sub-border: inset 0 1px 0 rgb(255 255 255 / .42), inset 0 0 0 1px rgb(8 18 36 / .035);
+  /* Inset specular rim and hairline outer edge keep box dimensions intact. */
+  --glass-border: inset 0 0 0 1px rgb(255 255 255 / .38), 0 0 0 1px rgb(8 18 36 / .04);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / .52);
+  --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / .44) 0%, rgb(255 255 255 / .08) 42%, transparent 62%, rgb(255 255 255 / .16) 100%);
+  --glass-btn-bg: rgb(228 236 247 / .88);
+  --glass-btn-bg-hover: rgb(214 226 242 / .96);
+  --glass-btn-sheen: linear-gradient(180deg, rgb(255 255 255 / .55) 0%, rgb(255 255 255 / .08) 55%, rgb(8 18 36 / .04) 100%);
+  --glass-btn-border: inset 0 1px 0 rgb(255 255 255 / .88), inset 0 0 0 1px rgb(15 35 66 / .16);
+  --glass-btn-shadow: 0 3px 10px rgb(8 18 36 / .09);
+  --glass-primary-sheen: linear-gradient(180deg, rgb(255 255 255 / .22) 0%, transparent 58%, rgb(0 0 0 / .10) 100%);
+  --glass-primary-border: inset 0 1px 0 rgb(255 255 255 / .36), inset 0 -1px 0 rgb(0 0 0 / .18);
   --glass-blur: calc(var(--glass-blur-base) * var(--glass-level));
-  --glass-blur-base: 14px;
-  --glass-filter: blur(var(--glass-blur)) saturate(1.2);
-  --glass-dialog-filter: blur(calc(6px * var(--glass-level)));
-  --glass-backdrop: rgb(8 18 36 / .32);
-  --glass-focus: rgb(67 106 171 / .23);
-  --shadow-1: 0 8px 24px rgb(8 18 36 / .07);
-  --shadow-2: 0 14px 38px rgb(8 18 36 / .12);
-  --glass-blue: rgb(129 151 189 / .22);
-  --glass-lavender: rgb(166 152 201 / .17);
-  --glass-mint: rgb(147 201 187 / .18);
+  --glass-blur-base: 18px;
+  --glass-filter: blur(var(--glass-blur)) saturate(1.55) brightness(1.03);
+  --glass-btn-filter: blur(calc(10px * var(--glass-level))) saturate(1.4);
+  --glass-dialog-filter: blur(calc(8px * var(--glass-level)));
+  --glass-backdrop: rgb(8 18 36 / .36);
+  --glass-focus: rgb(67 106 171 / .26);
+  --shadow-1: 0 10px 30px rgb(8 18 36 / .08), 0 2px 6px rgb(8 18 36 / .04);
+  --shadow-2: 0 18px 44px rgb(8 18 36 / .14), 0 4px 10px rgb(8 18 36 / .06);
+  --glass-blue: rgb(118 156 218 / .28);
+  --glass-lavender: rgb(166 146 214 / .22);
+  --glass-mint: rgb(124 206 188 / .24);
   --glass-third-blob: radial-gradient(ellipse at 42% 92%, var(--glass-mint), transparent 48%);
   --ease-out: cubic-bezier(.22, 1, .36, 1);
   --dur-1: 160ms;
@@ -49,44 +60,112 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
     color: var(--glass-heading-meta, #4a566e);
   }
 
-  & .app-header > :is(.brand-mark, .nav, .app-account),
+  & .app-header > :is(.brand-mark, .nav, .app-account) {
+    background-color: var(--glass-bg);
+    background-image: var(--glass-sheen);
+    box-shadow: var(--glass-highlight), var(--glass-border), var(--shadow-1);
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+  }
+
   & :is(
     .side, .home-card, .panel:not(.rx-header), .page-state, .cal-panel, .rx-card,
-    .rx-stat:not(.rx-stat-low, .rx-stat-out, .rx-stat-soon),
+    .rx-stat, .requests,
     .crc-card:not(.crc-skeleton), .circle-card:not(.home-circle-pending), .circle-state
   ),
   & #circles.home-card {
     background-color: var(--glass-bg);
+    background-image: var(--glass-sheen);
     box-shadow: var(--glass-highlight), var(--glass-border), var(--shadow-1);
     -webkit-backdrop-filter: var(--glass-card-filter, var(--glass-filter));
     backdrop-filter: var(--glass-card-filter, var(--glass-filter));
   }
 
-  & .rx-header {
-    background-color: transparent;
-    box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+  /* Recessed liquid glass for nested rows and sub-containers */
+  & :is(.rx-dose, .todo-row, .board-item, .ai-entry, .wg-day:not(.today), .wg-cell:not(.today), .todo-filters, .empty) {
+    background-color: var(--glass-sub-bg);
+    box-shadow: var(--glass-sub-border);
   }
 
   & :is(#profile-actions, #notification-panel),
   & :is(.settings-menu, .view-panel, .home-filter-options),
   & dialog:is(
-    #circle-dialog, #edit-dialog, #note-dialog, #todo-dialog,
+    #circle-dialog, #edit-dialog, #brief-dialog, #note-dialog, #todo-dialog,
     #shift-dialog, #shift-edit-dialog, #shift-clear-dialog, #med-dialog,
-    #item-dialog, #stock-dialog, #history-dialog
+    #item-dialog, #stock-dialog, #history-dialog, #activity-dialog
   ) {
     --muted: var(--glass-menu-muted, #4a566e);
     background-color: var(--glass-bg-strong);
+    background-image: var(--glass-sheen);
     box-shadow: var(--glass-highlight), var(--glass-border), var(--shadow-2);
     -webkit-backdrop-filter: var(--glass-menu-filter, var(--glass-filter));
     backdrop-filter: var(--glass-menu-filter, var(--glass-filter));
   }
 
+  /* Liquid glass buttons: ghost, utility, navigation pills, and primary CTAs */
+  & :is(
+    .btn-ghost:not(.home-brief-action), .btn-handoff, .back-link, .calendar-week-btn, .view-btn,
+    .week-nav .icon-btn, .settings-btn, .slot-maximize-btn, #profile,
+    .todo-filter[aria-pressed="true"], .rx-day:not([aria-pressed="true"]),
+    .shift-btn:not(.volunteer), .rx-search
+  ) {
+    background-color: var(--glass-btn-bg);
+    background-image: var(--glass-btn-sheen);
+    border-color: transparent;
+    box-shadow: var(--glass-btn-border), var(--glass-btn-shadow);
+    -webkit-backdrop-filter: var(--glass-btn-filter);
+    backdrop-filter: var(--glass-btn-filter);
+
+    &:hover:not(:disabled) {
+      background-color: var(--glass-btn-bg-hover);
+      box-shadow: var(--glass-highlight), var(--glass-btn-border), var(--shadow-1);
+    }
+  }
+
+  & :is(.btn-create, .btn-solid, .home-brief-action) {
+    background-image: var(--glass-primary-sheen);
+    box-shadow: var(--glass-primary-border), var(--glass-btn-shadow);
+
+    &:hover:not(:disabled) {
+      box-shadow: var(--glass-primary-border), var(--shadow-1);
+    }
+  }
+
+  & .home-brief .home-brief-action {
+    background-color: #fff;
+    color: var(--navy-900);
+
+    &:hover:not(:disabled) {
+      background-color: #eef4fc;
+      color: var(--navy-900);
+    }
+  }
+
+  & :is(.btn-clear, .btn-danger) {
+    background-image: var(--glass-btn-sheen);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), var(--glass-btn-shadow);
+    -webkit-backdrop-filter: var(--glass-btn-filter);
+    backdrop-filter: var(--glass-btn-filter);
+  }
+
+  & .shift-btn.volunteer {
+    background-image: var(--glass-btn-sheen);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .34), var(--glass-btn-shadow);
+    -webkit-backdrop-filter: var(--glass-btn-filter);
+    backdrop-filter: var(--glass-btn-filter);
+  }
+
+  & .kalin-toast {
+    background-image: var(--glass-primary-sheen);
+    box-shadow: var(--glass-primary-border), var(--shadow-2);
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+  }
+
   & dialog:is(
-    #circle-dialog, #edit-dialog, #note-dialog, #todo-dialog,
+    #circle-dialog, #edit-dialog, #brief-dialog, #note-dialog, #todo-dialog,
     #shift-dialog, #shift-edit-dialog, #shift-clear-dialog, #med-dialog,
-    #item-dialog, #stock-dialog, #history-dialog
+    #item-dialog, #stock-dialog, #history-dialog, #activity-dialog
   ) {
     &[open] { animation: kalin-glass-dialog var(--dur-2) var(--ease-out); }
     &::backdrop {
@@ -112,6 +191,12 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
     }
   }
 
+  /* Avoid nested backdrop-filter glitches on sticky navbars behind an open modal backdrop. */
+  &:has(dialog[open]) :is(.app-header::before, .app-header > .brand-mark, .app-header > .nav, .app-header > .app-account, .side) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
   /* A filtered panel creates a stacking context. Keep open menus above adjacent cards. */
   & .home-card:has(.home-filter-options:not([hidden])),
   & .circle-hero:has(.settings-menu:not([hidden])) { z-index: 2; }
@@ -119,9 +204,9 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
   &.kalin-enter {
     & :where(
       .home-card, .home-brief, .home-attention-row, .home-shift-row, .home-circle-row,
-      .home-activity-row, .request-row, .circle-heading, .circle-hero, .panel,
+      .home-activity-row, .request-row, .circle-heading, .circle-hero, .panel:not(.rx-header),
       .page-state, .cal-panel, .rx-card, .rx-stat, .rx-dose, .todo-row,
-      .board-item, .note-entry, .circle-card, .crc-card:not(.crc-skeleton)
+      .board-item, .ai-entry, .circle-card, .crc-card:not(.crc-skeleton)
     ):not(:focus-within) {
       --glass-index: 0;
       animation: kalin-glass-rise var(--dur-3) var(--ease-out)
@@ -237,7 +322,13 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
     --glass-bg: rgb(var(--glass-rgb));
     --glass-bg-strong: var(--glass-bg);
+    --glass-sub-bg: var(--field);
+    --glass-btn-bg: var(--app-soft);
+    --glass-sheen: none;
+    --glass-btn-sheen: none;
+    --glass-primary-sheen: none;
     --glass-filter: none;
+    --glass-btn-filter: none;
     --glass-dialog-filter: none;
     --glass-border: inset 0 0 0 1px var(--glass-contrast-edge, #64708a);
     --glass-highlight: inset 0 0 0 transparent;
@@ -266,15 +357,47 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
 
 html[data-theme="dark"] body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
   --glass-rgb: 20 28 46;
-  --glass-border: inset 0 0 0 1px rgb(141 180 255 / .14), 0 0 0 1px rgb(8 18 36 / .30);
+  --glass-bg: rgb(var(--glass-rgb) / calc(1 - .42 * var(--glass-level)));
+  --glass-bg-strong: rgb(var(--glass-rgb) / calc(1 - .18 * var(--glass-level)));
+  --glass-sub-bg: rgb(26 36 56 / calc(.56 * var(--glass-level)));
+  --glass-sub-border: inset 0 1px 0 rgb(255 255 255 / .05), inset 0 0 0 1px rgb(141 180 255 / .06);
+  --glass-border: inset 0 0 0 1px rgb(141 180 255 / .09), 0 0 0 1px rgb(8 18 36 / .24);
   --glass-highlight: inset 0 1px 0 rgb(255 255 255 / .09);
+  --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / .11) 0%, rgb(141 180 255 / .03) 40%, transparent 62%, rgb(141 180 255 / .07) 100%);
+  --glass-btn-bg: rgb(44 60 92 / .86);
+  --glass-btn-bg-hover: rgb(58 78 118 / .96);
+  --glass-btn-sheen: linear-gradient(180deg, rgb(255 255 255 / .18) 0%, rgb(255 255 255 / .03) 55%, rgb(0 0 0 / .10) 100%);
+  --glass-btn-border: inset 0 1px 0 rgb(255 255 255 / .28), inset 0 0 0 1px rgb(148 184 255 / .34);
+  --glass-btn-shadow: 0 4px 12px rgb(0 0 0 / .34);
+  --glass-primary-sheen: linear-gradient(180deg, rgb(255 255 255 / .46) 0%, transparent 58%, rgb(8 18 36 / .12) 100%);
+  --glass-primary-border: inset 0 1px 0 rgb(255 255 255 / .82), inset 0 -1px 0 rgb(8 18 36 / .20);
+  --glass-filter: blur(var(--glass-blur)) saturate(1.5) brightness(1.06);
   --glass-focus: rgb(141 180 255 / .27);
   --glass-contrast-edge: #9aa7bd;
   --glass-menu-muted: #b3bfd4;
   --glass-heading-meta: #b3bfd4;
-  --glass-blue: rgb(86 131 208 / .22);
-  --glass-lavender: rgb(122 111 171 / .17);
-  --glass-mint: rgb(45 156 140 / .14);
+  --glass-blue: rgb(86 131 208 / .28);
+  --glass-lavender: rgb(122 111 171 / .22);
+  --glass-mint: rgb(45 156 140 / .18);
+
+  & .home-brief .home-brief-action {
+    background-color: #e6ebf5;
+    color: #0b1220;
+
+    &:hover:not(:disabled) {
+      background-color: #cbd6ec;
+      color: #0b1220;
+    }
+  }
+
+  & :is(
+    .btn-ghost:not(.home-brief-action), .btn-handoff, .back-link, .calendar-week-btn, .view-btn,
+    .week-nav .icon-btn, .settings-btn, .slot-maximize-btn, #profile,
+    .todo-filter[aria-pressed="true"], .rx-day:not([aria-pressed="true"]),
+    .shift-btn:not(.volunteer)
+  ) {
+    color: #f1f5fc;
+  }
 
   & dialog .seg-tab[aria-selected="true"]:hover { --glass-tab-fill: var(--navy-800); }
 
@@ -327,4 +450,12 @@ html[data-theme="dark"] body:is(.app-v2, .app.calendar-page, .app:where(:has(#ci
 @keyframes kalin-glass-tab {
   from { opacity: .85; }
   to { opacity: 1; }
+}
+
+/* Keep the pharmacy page title on the page surface. */
+html body.app-v2 .rx-header {
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }

@@ -26,6 +26,9 @@ class Element {
     this.listeners = {};
     this.validity = { badInput: false };
     this.value = '';
+    this.scrollTop = 0;
+    this.scrollHeight = 0;
+    this.clientHeight = 0;
   }
 
   get textContent() { return this.text + this.children.map(child => child.textContent ?? child).join(''); }
@@ -37,7 +40,20 @@ class Element {
       .map(([, className]) => new Element('div', className));
   }
   append(...children) { this.children.push(...children); }
-  appendChild(child) { this.append(child); return child; }
+  appendChild(child) {
+    if (child.parentNode) {
+      child.parentNode.children = child.parentNode.children.filter(existing => existing !== child);
+    }
+    child.parentNode = this;
+    this.append(child);
+    return child;
+  }
+  remove() {
+    if (this.parentNode) {
+      this.parentNode.children = this.parentNode.children.filter(existing => existing !== this);
+      this.parentNode = null;
+    }
+  }
   replaceChildren(...children) { this.children = children; }
   querySelectorAll(selector) {
     return this.children.flatMap(child => {
@@ -49,6 +65,10 @@ class Element {
     });
   }
   querySelector(selector) { return this.querySelectorAll(selector)[0]; }
+  contains(target) {
+    return this === target || this.children.some(child =>
+      child instanceof Element && child.contains(target));
+  }
   setAttribute(name, value) { this.attributes[name] = String(value); }
   removeAttribute(name) { delete this.attributes[name]; }
   addEventListener(name, listener) { this.listeners[name] = listener; }
@@ -72,6 +92,9 @@ function harness(stamp = '2026-11-22T23:00:00Z') {
   const elements = new Map();
   const rpcErrors = {};
   const timers = [];
+  const confirms = [];
+  const documentListeners = {};
+  let confirmAnswer = true;
   const element = id => {
     if (!elements.has(id)) elements.set(id, new Element('div'));
     return elements.get(id);
@@ -101,6 +124,10 @@ function harness(stamp = '2026-11-22T23:00:00Z') {
     Date: Clock, client, currentUser: user, URLSearchParams, circles: [circle], myRequests: [],
     circlesState: 'ready', isMissingTable: () => false, colorFor: () => '#2aa899',
     initialOf: name => name[0], el: (...args) => new Element(...args), CIRCLE_COLORS: [],
+    KalinConfirm: {
+      ask: async options => { confirms.push(options); return confirmAnswer; },
+      notice: async options => { confirms.push({ ...options, notice: true }); }
+    },
     setTimeout(callback, delay) { timers.push({ callback, delay }); },
     clearTimeout() {}, setInterval() {}, console: { error() {} },
     matchMedia: () => ({ matches: false, addEventListener() {} }),
@@ -109,7 +136,12 @@ function harness(stamp = '2026-11-22T23:00:00Z') {
       getElementById: element,
       createElement: tag => new Element(tag),
       createElementNS: (_, tag) => new Element(tag),
-      addEventListener() {}
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener(name, listener) {
+        if (!documentListeners[name]) documentListeners[name] = [];
+        documentListeners[name].push(listener);
+      }
     },
     window: { kalinReady: new Promise(() => {}), location: { search: '?id=circle' }, addEventListener() {} }
   });
@@ -121,7 +153,9 @@ function harness(stamp = '2026-11-22T23:00:00Z') {
   }
   load('kalin-time');
   load('pharmacy-core');
-  return { context, run, load, tables, queries, rpcs, rpcErrors, timers, element,
+  return { context, run, load, tables, queries, rpcs, rpcErrors, timers, element, confirms,
+    dispatchDocument: (name, event) => (documentListeners[name] || []).forEach(listener => listener(event)),
+    answerConfirm: value => { confirmAnswer = value; },
     setNow: stamp => { now = Date.parse(stamp); } };
 }
 
@@ -362,6 +396,317 @@ test('Medication uses the Manila day window and re-reads doses after mark and un
   assert.equal(app.run("KalinRx.expiryState({ expires_on: '2026-11-22' })"), 'expired');
 });
 
+test('Care assistant exposes chat only when circle AI consent is enabled', async () => {
+  const app = harness();
+  app.load('circle', `
+    window.chatTest = {
+      start(circle) { thisCircle = circle; return careAssistantCard(); },
+      submitChat
+    };
+  `);
+  const panel = app.context.window.chatTest.start({ ...circle, ai_enabled: true });
+  const chatLog = panel.querySelectorAll('.chat-log')[0];
+  chatLog.clientHeight = 164;
+  chatLog.scrollHeight = 500;
+  const input = panel.querySelectorAll('textarea').find(field =>
+    field.attributes['aria-label'] === 'Message the Care assistant');
+  const send = panel.querySelectorAll('button').find(button => button.textContent === 'Send');
+  assert.ok(input);
+  assert.equal(input.disabled, false);
+  assert.equal(send.disabled, false);
+
+  const calls = [];
+  let resolveSecondCall;
+  app.context.client.functions = {
+    async invoke(name, options) {
+      calls.push({ name, body: options.body });
+      if (calls.length === 2) {
+        return new Promise(resolve => { resolveSecondCall = resolve; });
+      }
+      return { data: { type: 'reply', message: 'I can only help with circle records.' } };
+    }
+  };
+  await app.context.window.chatTest.submitChat('Tell me a joke.');
+  assert.equal(chatLog.scrollTop, 0, 'new messages do not force the chat to the bottom');
+  const scrollDown = panel.querySelectorAll('.chat-scroll-down')[0];
+  assert.equal(scrollDown.textContent, '↓');
+  assert.equal(scrollDown.hidden, false, 'the button appears when newer content is below the view');
+  assert.equal(JSON.stringify(calls), JSON.stringify([{
+    name: 'care-chat', body: { circle_id: circle.id, message: 'Tell me a joke.' }
+  }]));
+  assert.match(panel.textContent, /I can only help with circle records/);
+
+  let prevented = false;
+  input.value = 'What is in the Pharmacy?';
+  input.listeners.keydown({
+    key: 'Enter', shiftKey: true, isComposing: false,
+    preventDefault() { prevented = true; }
+  });
+  assert.equal(prevented, false);
+  assert.equal(calls.length, 1);
+  input.listeners.keydown({
+    key: 'Enter', shiftKey: false, isComposing: true,
+    preventDefault() { prevented = true; }
+  });
+  assert.equal(prevented, false);
+  assert.equal(calls.length, 1);
+  input.listeners.keydown({
+    key: 'Enter', shiftKey: false, isComposing: false,
+    preventDefault() { prevented = true; }
+  });
+  assert.match(panel.textContent, /Checking this circle/);
+  const suggestions = chatLog.querySelectorAll('.chat-suggestions')[0];
+  assert.equal(suggestions.hidden, true, 'shortcuts stay hidden while the assistant is responding');
+  resolveSecondCall({ data: { type: 'reply', message: 'Amlodipine 5 mg is in the Pharmacy.' } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(prevented, true);
+  assert.equal(JSON.stringify(calls[1]), JSON.stringify({
+    name: 'care-chat', body: { circle_id: circle.id, message: 'What is in the Pharmacy?' }
+  }));
+  assert.doesNotMatch(panel.textContent, /Checking this circle/);
+  assert.match(panel.textContent, /Amlodipine 5 mg is in the Pharmacy/);
+  assert.equal(suggestions.hidden, false);
+  assert.equal(chatLog.children.at(-1), suggestions);
+  scrollDown.listeners.click();
+  assert.equal(chatLog.scrollTop, chatLog.scrollHeight - chatLog.clientHeight);
+  assert.equal(scrollDown.hidden, true, 'the button hides when the user reaches the bottom');
+  chatLog.scrollTop = 0;
+  chatLog.listeners.scroll();
+  assert.equal(scrollDown.hidden, false, 'the button returns after scrolling away from the latest message');
+
+  const disabledApp = harness();
+  disabledApp.load('circle', `
+    window.chatTest = { start(circle) { thisCircle = circle; return careAssistantCard(); } };
+  `);
+  const disabledPanel = disabledApp.context.window.chatTest.start({ ...circle, ai_enabled: false });
+  assert.equal(disabledPanel.querySelectorAll('textarea')[0].disabled, true);
+  assert.equal(disabledPanel.querySelectorAll('button').find(button => button.textContent === 'Send').disabled, true);
+  assert.match(disabledPanel.textContent, /AI is off for this circle/);
+});
+
+test('Care assistant keeps shortcuts hidden until a confirmation is resolved', async () => {
+  const app = harness();
+  app.load('circle', `
+    window.chatTest = {
+      start(circle) { thisCircle = circle; return careAssistantCard(); },
+      showChatConfirmation
+    };
+  `);
+  const panel = app.context.window.chatTest.start({ ...circle, ai_enabled: true });
+  const chatLog = panel.querySelectorAll('.chat-log')[0];
+  const suggestions = chatLog.querySelectorAll('.chat-suggestions')[0];
+  app.context.window.chatTest.showChatConfirmation({
+    type: 'confirmation',
+    confirmation_token: 'test-token',
+    message: 'Review the note before saving.',
+    action: { kind: 'care_note', body: 'A brief observation.' }
+  });
+  assert.equal(panel.querySelectorAll('.chat-confirm').length, 1, 'a confirmation request is shown');
+  assert.equal(suggestions.hidden, true, 'the assistant is waiting for confirmation');
+  const cancel = panel.querySelectorAll('button').find(button => button.textContent === 'Cancel');
+  cancel.listeners.click();
+  assert.equal(suggestions.hidden, false, 'shortcuts return after the confirmation finishes');
+});
+
+test('Care assistant starter buttons guide note and dose entry or send the history request', async () => {
+  const expected = [
+    { label: 'Add a care note', placeholder: 'Describe an observation to save…', sends: false, intent: 'log_note' },
+    { label: 'Record a dose already given', placeholder: 'Describe the dose that was already given…', sends: false, intent: 'log_dose' },
+    { label: 'Check open shifts', prompt: 'What shifts are available this week?', sends: true },
+    { label: 'Check tasks', prompt: 'What tasks are due?', sends: true },
+    { label: 'Check the Pharmacy', prompt: 'What is in the Pharmacy?', sends: true },
+    { label: 'Check the last recorded dose', prompt: 'When was the last dose?', sends: true }
+  ];
+  for (const suggestion of expected) {
+    const app = harness();
+    app.load('circle', `
+      window.chatTest = {
+        start(circle) { thisCircle = circle; return careAssistantCard(); },
+        submitChat
+      };
+    `);
+    const panel = app.context.window.chatTest.start({ ...circle, ai_enabled: true });
+    const chatLog = panel.querySelectorAll('.chat-log')[0];
+    const suggestions = panel.querySelectorAll('.chat-suggestion');
+    const suggestionsEl = chatLog.querySelectorAll('.chat-suggestions')[0];
+    assert.doesNotMatch(panel.textContent,
+      /Simple circle lookups stay in this app; other messages may be sent to Gemini/);
+    assert.deepEqual(suggestions.map(button => button.textContent), expected.map(({ label }) => label));
+    assert.equal(Boolean(suggestionsEl.hidden), false, 'starter shortcuts are available before a conversation');
+
+    const calls = [];
+    app.context.client.functions = {
+      async invoke(name, options) {
+        calls.push({ name, body: options.body });
+        return { data: { type: 'reply', message: 'Ready to help.' } };
+      }
+    };
+    const button = suggestions.find(candidate => candidate.textContent === suggestion.label);
+    await button.listeners.click();
+    assert.equal(calls.length, suggestion.sends ? 1 : 0);
+    if (suggestion.sends) {
+      assert.equal(JSON.stringify(calls), JSON.stringify([{
+        name: 'care-chat', body: { circle_id: circle.id, message: suggestion.prompt }
+      }]));
+    } else {
+      assert.equal(panel.querySelectorAll('textarea')[0].placeholder, suggestion.placeholder);
+      assert.match(chatLog.textContent, /review before saving|show you the record before saving/);
+      assert.equal(suggestionsEl.hidden, true, 'guided prompts keep shortcuts hidden while awaiting user details');
+      const followUp = suggestion.intent ? 'Amlodipine 500 mg at 7AM' : 'A brief care observation.';
+      await app.context.window.chatTest.submitChat(followUp);
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].body.message, followUp);
+      assert.equal(calls[0].body.guided_intent, suggestion.intent);
+    }
+    assert.equal(suggestionsEl.hidden, false);
+    assert.equal(chatLog.children.at(-1), suggestionsEl);
+  }
+
+  const disabledApp = harness();
+  disabledApp.load('circle', `
+    window.chatTest = { start(circle) { thisCircle = circle; return careAssistantCard(); } };
+  `);
+  const disabledPanel = disabledApp.context.window.chatTest.start({ ...circle, ai_enabled: false });
+  assert.equal(disabledPanel.querySelectorAll('.chat-suggestion')[0].disabled, true);
+});
+
+test('guided dose keeps its intent and prior details across a clarification', async () => {
+  const app = harness();
+  app.load('circle', `
+    window.chatTest = {
+      start(circle) { thisCircle = circle; return careAssistantCard(); },
+      submitChat
+    };
+  `);
+  const panel = app.context.window.chatTest.start({ ...circle, ai_enabled: true });
+  const chatLog = panel.querySelectorAll('.chat-log')[0];
+  const suggestions = chatLog.querySelectorAll('.chat-suggestions')[0];
+  const doseButton = panel.querySelectorAll('.chat-suggestion')
+    .find(button => button.textContent === 'Record a dose already given');
+  const calls = [];
+  app.context.client.functions = {
+    async invoke(name, options) {
+      calls.push({ name, body: options.body });
+      if (calls.length === 1) {
+        return { data: { type: 'reply', message: 'Which scheduled time?', awaiting_input: true } };
+      }
+      return {
+        data: {
+          type: 'confirmation',
+          confirmation_token: 'dose-token',
+          message: 'Review the dose before saving.',
+          action: { kind: 'dose', name: 'Levothyroxine 100 mcg', amount: '1 tablet', timing: 'today at 08:00' }
+        }
+      };
+    }
+  };
+
+  await doseButton.listeners.click();
+  await app.context.window.chatTest.submitChat('Levothyroxine 100 mcg');
+  assert.equal(suggestions.hidden, true, 'shortcuts stay hidden while the assistant needs details');
+  await app.context.window.chatTest.submitChat('the 8 AM one');
+  assert.equal(calls[1].body.message, 'Levothyroxine 100 mcg\nthe 8 AM one');
+  assert.equal(calls[1].body.guided_intent, 'log_dose');
+  assert.equal(panel.querySelectorAll('.chat-confirm').length, 1);
+  assert.equal(suggestions.hidden, true, 'shortcuts remain hidden while confirmation is pending');
+});
+
+test('guided note retries with a legacy message when the deployed function rejects guided intent', async () => {
+  const app = harness();
+  app.load('circle', `
+    window.chatTest = {
+      start(circle) { thisCircle = circle; return careAssistantCard(); },
+      submitChat
+    };
+  `);
+  const panel = app.context.window.chatTest.start({ ...circle, ai_enabled: true });
+  const noteButton = panel.querySelectorAll('.chat-suggestion')
+    .find(button => button.textContent === 'Add a care note');
+  const calls = [];
+  app.context.client.functions = {
+    async invoke(name, options) {
+      calls.push({ name, body: options.body });
+      if (calls.length === 1) {
+        const context = {
+          status: 400,
+          clone() { return { json: async () => ({ code: 'invalid_request' }) }; },
+          async json() { return { code: 'invalid_request' }; }
+        };
+        return { error: { context } };
+      }
+      return {
+        data: {
+          type: 'confirmation',
+          confirmation_token: 'note-token',
+          message: 'Review the note before saving.',
+          action: { kind: 'care_note', body: 'Took breakfast at 7AM' }
+        }
+      };
+    }
+  };
+
+  await noteButton.listeners.click();
+  await app.context.window.chatTest.submitChat('Took breakfast at 7AM');
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].body.guided_intent, 'log_note');
+  assert.equal(JSON.stringify(calls[1].body), JSON.stringify({
+    circle_id: circle.id,
+    message: 'Add a care note: Took breakfast at 7AM'
+  }));
+  assert.equal(panel.querySelectorAll('.chat-confirm').length, 1);
+});
+
+test('sidebar circle list remains scrollable without showing a scrollbar', () => {
+  const styles = read('css/app-ui.css');
+  assert.match(styles,
+    /body\.app \.side \.circle-list\s*\{[^}]*scrollbar-width:\s*none;[^}]*-ms-overflow-style:\s*none;/);
+  assert.match(styles, /body\.app \.side \.circle-list::-webkit-scrollbar\s*\{\s*display:\s*none;/);
+  assert.match(read('css/dashboard.css'), /\.circle-list\s*\{[^}]*overflow-y:\s*auto;/);
+});
+
+test('Care assistant chat stays compact beside the shift card and expands when maximized', () => {
+  const styles = read('css/app-ui.css');
+  assert.match(styles,
+    /body\.app #circle-root \.circle-slots > \.slot\.slot-ai:not\(\.is-maximized\)\s*\{\s*max-height:\s*none;/);
+  assert.match(styles,
+    /@media \(min-width:\s*901px\)\s*\{\s*body\.app #circle-root \.slot-ai:not\(\.is-maximized\) \.chat-log\s*\{\s*height:\s*150px;\s*min-height:\s*150px;\s*max-height:\s*150px;/);
+});
+
+test('Care assistant scroll button matches the circular ghost controls', () => {
+  const script = read('js/circle.js');
+  const styles = read('css/app-ui.css');
+  assert.match(script, /chatScrollBtn = el\('button', 'btn-ghost small chat-scroll-down', '↓'\)/);
+  assert.match(styles,
+    /body\.app #circle-root :is\(\.slot-maximize-btn, \.chat-scroll-down\)\s*\{\s*flex:\s*none;\s*width:\s*44px;\s*min-width:\s*44px;\s*height:\s*44px;[^}]*border-radius:\s*50%;/);
+});
+
+test('Saved summaries open above the toggle and close when a different area is clicked', () => {
+  const app = harness();
+  app.load('circle', `
+    window.chatTest = { start(circle) { thisCircle = circle; return careAssistantCard(); } };
+  `);
+  const panel = app.context.window.chatTest.start({ ...circle, ai_enabled: true });
+  const archive = panel.querySelectorAll('.chat-archive')[0];
+  const toggle = archive.querySelectorAll('.chat-archive-toggle')[0];
+  const list = archive.querySelectorAll('.ai-list')[0];
+  const input = panel.querySelectorAll('textarea')[0];
+
+  assert.equal(list.hidden, true);
+  assert.equal(toggle.attributes['aria-expanded'], 'false');
+  toggle.listeners.click();
+  assert.equal(list.hidden, false);
+  assert.equal(toggle.attributes['aria-expanded'], 'true');
+
+  app.dispatchDocument('click', { target: list });
+  assert.equal(list.hidden, false, 'clicks inside the summaries card keep it open');
+  app.dispatchDocument('click', { target: input });
+  assert.equal(list.hidden, true, 'clicks elsewhere close the summaries card');
+
+  toggle.listeners.click();
+  app.dispatchDocument('keydown', { key: 'Escape' });
+  assert.equal(list.hidden, true, 'Escape also closes the summaries card');
+});
+
 test('Pharmacy accepts two decimals and rejects out-of-range or disallowed zero values', async () => {
   const app = harness();
   const amount = app.element('stock-amount');
@@ -410,7 +755,7 @@ test('every app page loads the shared clock ahead of its app scripts', () => {
   for (const file of ['calendar', 'circle', 'circles', 'dashboard', 'login', 'pharmacies', 'pharmacy', 'reset-password']) {
     // theme.js sits in <head> on its own so the saved theme applies before first paint
     const scripts = [...read(file + '.html').matchAll(/<script src="js\/([^"]+)"/g)].map(([, name]) => name)
-      .filter(name => name !== 'theme.js');
+      .filter(name => !['theme.js', 'confirm.js'].includes(name));
     assert.deepEqual(scripts.slice(0, 2), ['supabase.js', 'kalin-time.js'], file);
   }
 });
@@ -618,4 +963,108 @@ test('The delete-shifts button stays disabled when there is nothing to delete', 
   await settle();
   assert.equal(app.element('clear-summary').textContent, 'There are no shifts to delete here.');
   assert.equal(app.element('clear-confirm').disabled, true);
+});
+
+test('Deleting a shift asks first, naming the shift and who has it', async () => {
+  const app = harness();
+  app.tables.circles = [circle];
+  app.tables.shifts = [shift('taken', { ...EVENING, assigned_to: user.id, assigned_name: 'Current Name' })];
+  app.load('calendar');
+  await app.run('load()');
+  const removals = () => app.queries.flatMap(({ calls }) => calls).filter(([method]) => method === 'delete');
+
+  app.answerConfirm(false);
+  app.queries.length = 0;
+  await app.run('deleteShift("taken")');
+  assert.equal(app.confirms.length, 1);
+  assert.equal(app.confirms[0].title, 'Delete this shift?');
+  assert.equal(app.confirms[0].confirmLabel, 'Delete shift');
+  assert.match(app.confirms[0].message, /Sample Circle · .* · 3:00 PM – 10:00 PM/);
+  assert.match(app.confirms[0].message, /You have this shift\. It will be removed for them too\./);
+  assert.match(app.confirms[0].message, /This can’t be undone\.$/);
+  assert.equal(removals().length, 0, 'saying no deletes nothing');
+
+  app.answerConfirm(true);
+  await app.run('deleteShift("taken")');
+  assert.equal(removals().length, 1, 'saying yes deletes it');
+});
+
+test('Home lists a waiting join request as a row like the circles above it', () => {
+  const app = harness();
+  app.element('notif').appendChild(new Element('span', 'dot'));
+  app.element('home-brief-body').closest = () => new Element('section');
+  app.load('home', 'window.home = { createSnapshot, renderCirclesCard };');
+  const home = app.context.window.home;
+  const data = home.createSnapshot(user);
+  data.pending = [{ id: 'waiting', circle_name: 'Lola', status: 'pending' }];
+  home.renderCirclesCard(data, []);
+
+  const rows = app.element('circle-grid').children;
+  const waiting = rows.at(-1);
+  assert.deepEqual(waiting.className.split(' '), ['home-circle-row', 'home-circle-pending']);
+  assert.equal(waiting.children.length, 3, 'a dot, the name and a status, like every other circle row');
+  assert.equal(waiting.children[0].className, 'home-dot home-dot-pending');
+  assert.equal(waiting.children[1].textContent, 'LolaRequest sent');
+  assert.equal(waiting.children[2].className, 'tag-wait');
+  assert.equal(waiting.children[2].textContent, 'Waiting for approval');
+  assert.ok(rows.slice(0, -1).every(row => row.className === 'home-circle-row'), 'real circles keep the plain row');
+});
+
+test('The join dialog drops its Create / Join tabs once the request is sent', () => {
+  const app = harness();
+  app.load('dashboard');
+  const tabs = new Element('div', 'seg');
+  app.element('circle-dialog').appendChild(tabs);
+  app.run("dialogTab = 'join'; joinSent = false; syncCircleFooter();");
+  assert.equal(!!tabs.hidden, false, 'tabs are shown while entering a code');
+  assert.equal(!!app.element('join-sent').hidden, true);
+  app.run("joinSent = true; syncCircleFooter();");
+  assert.equal(tabs.hidden, true, 'tabs are hidden once the request is sent');
+  assert.equal(app.element('join-sent').hidden, false);
+  assert.equal(app.element('circle-cancel').textContent, 'Done');
+  app.run("joinSent = false; syncCircleFooter();");
+  assert.equal(tabs.hidden, false, 'tabs come back for the next time the dialog opens');
+});
+
+test('Circle cards can be maximized and restored, and Open shifts expands beyond the preview limit', async () => {
+  const app = harness();
+  app.tables.shifts = [
+    shift('s1', { shift_date: '2026-11-24' }),
+    shift('s2', { shift_date: '2026-11-25' }),
+    shift('s3', { shift_date: '2026-11-26' }),
+    shift('s4', { shift_date: '2026-11-27' })
+  ];
+  app.context.window.KalinTodo = { mount() {} };
+  app.load('circle', `
+    window.circleMax = {
+      start(c) {
+        thisCircle = c;
+        return circleGrid();
+      },
+      loadBoard
+    };`);
+  const grid = app.context.window.circleMax.start(circle);
+  await app.context.window.circleMax.loadBoard();
+
+  const slots = grid.children;
+  assert.equal(slots.length, 4);
+  const buttons = slots.map(slot => slot.querySelector('.slot-maximize-btn'));
+  assert.ok(buttons.every(Boolean), 'every circle card has a maximize button');
+
+  const boardSlot = slots.find(slot => slot.id === 'open-shifts');
+  const boardBtn = boardSlot.querySelector('.slot-maximize-btn');
+  assert.equal(boardSlot.querySelectorAll('.board-item').length, 3, 'preview shows 3 shifts');
+  assert.ok(boardSlot.querySelector('.board-more'), 'preview shows overflow link');
+
+  boardBtn.listeners.click();
+  assert.equal(boardBtn.attributes['aria-pressed'], 'true');
+  assert.equal(boardSlot.hidden, false);
+  assert.ok(slots.filter(slot => slot !== boardSlot).every(slot => slot.hidden), 'other cards hide while maximized');
+  assert.equal(boardSlot.querySelectorAll('.board-item').length, 4, 'maximized board shows all open shifts');
+  assert.equal(boardSlot.querySelector('.board-more'), undefined);
+
+  boardBtn.listeners.click();
+  assert.equal(boardBtn.attributes['aria-pressed'], 'false');
+  assert.ok(slots.every(slot => !slot.hidden), 'all cards return on restore');
+  assert.equal(boardSlot.querySelectorAll('.board-item').length, 3, 'restored board returns to 3-shift preview');
 });

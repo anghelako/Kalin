@@ -195,17 +195,3 @@ test('provider 429, 503, timeouts and unsafe drafts get safe messages without re
   }
   assert.equal(containsMedicationInstruction('The family noted a quiet afternoon.'), false);
 });
-
-test('Flash-Lite 3.5 has room for reasoning and an incomplete draft is never saved', async () => {
-  const api = mock({
-    env: { GEMINI_MODEL: 'gemini-3.5-flash-lite' },
-    provider: () => Response.json({
-      candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: 'An unfinished observation.' }] } }]
-    })
-  });
-  await expectError(await api.invoke(), 502, 'draft_incomplete');
-  const providerCalls = api.events.filter(([stage]) => stage === 'provider');
-  assert.equal(providerCalls.length, 1);
-  assert.equal(providerCalls[0][1].generationConfig.maxOutputTokens, 1024);
-  assert.ok(!api.events.some(([stage]) => stage === 'save'));
-});

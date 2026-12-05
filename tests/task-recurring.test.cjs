@@ -37,7 +37,7 @@ const NOW = Date.parse('2026-11-22T23:00:00Z');
 const task = (id, extra) => ({ id, circle_id: 'c', created_by: 'me', created_at: '2026-11-01T00:00:00Z', due_date: '2026-11-20',
   is_done: false, frequency: 'once', days_of_week: [], interval_days: null, times: [], end_date: null, instructions: null, ...extra });
 
-function setup(tasks, completions = []) {
+function setup(tasks, completions = [], extras = {}) {
   class Clock extends Date {
     constructor(...args) { super(...(args.length ? args : [NOW])); }
     static now() { return NOW; }
@@ -63,8 +63,9 @@ function setup(tasks, completions = []) {
   const element = id => { if (!elements.has(id)) elements.set(id, new Element('div')); return elements.get(id); };
   const context = vm.createContext({
     Date: Clock, client, el: (...args) => new Element(...args), isMissingTable: () => false,
-    document: { getElementById: element, createElement: tag => new Element(tag) },
-    window: { confirm: () => true }
+    document: { getElementById: element, createElement: tag => new Element(tag), addEventListener() {} },
+    window: {},
+    ...extras
   });
   for (const file of ['kalin-time', 'pharmacy-core', 'todo']) vm.runInContext(read('js/' + file + '.js'), context, { filename: file });
   const section = new Element('section');
@@ -115,4 +116,34 @@ test('times that were already ticked today load as done', async () => {
   );
   await settle();
   assert.equal(app.summary(), '0 of 1 open');
+});
+
+test('deleting a task asks first, and only deletes after a yes', async () => {
+  const asked = [];
+  let answer = false;
+  const KalinConfirm = { ask: async options => { asked.push(options); return answer; }, notice: async () => {} };
+  const app = setup([
+    task('once', { title: 'Call the clinic', due_date: '2026-11-23' }),
+    task('daily', { title: 'Check blood pressure', frequency: 'daily', times: ['08:00:00'] })
+  ], [], { KalinConfirm });
+  await settle();
+  const deleteButtons = () => app.section.querySelectorAll('.todo-delete');
+  const deleteFor = title => deleteButtons().find(button => button.attributes['aria-label'] === 'Delete ' + title);
+  const removals = () => app.writes.filter(({ table, calls }) => table === 'circle_tasks' && calls.some(([m]) => m === 'delete'));
+  assert.equal(deleteButtons().length, 2);
+
+  await deleteFor('Call the clinic').listeners.click();
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0].title, 'Delete “Call the clinic”?');
+  assert.equal(asked[0].message, 'This can’t be undone.');
+  assert.equal(asked[0].confirmLabel, 'Delete task');
+  assert.equal(removals().length, 0, 'saying no deletes nothing');
+
+  answer = true;
+  await deleteFor('Call the clinic').listeners.click();
+  await settle();
+  assert.equal(removals().length, 1, 'saying yes deletes the task');
+
+  await deleteFor('Check blood pressure').listeners.click();
+  assert.match(asked.at(-1).message, /stop repeating/, 'a repeating task warns that it stops repeating');
 });
