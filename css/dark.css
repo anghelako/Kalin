@@ -12,7 +12,7 @@ html[data-theme="dark"] {
   color-scheme: dark;
   --ink: #e6ebf5;
   --muted: #9aa7bd;
-  --line: #2a3650;
+  --line: rgb(141 180 255 / .11);
   --field: #1a2438;
   --teal: #2dd4bf;
   --danger: #f97066;
@@ -22,13 +22,15 @@ html[data-theme="dark"] {
   --navy-800: #cbd6ec;
   --app-bg: #0b1120;
   --app-soft: #1d2840;
-  --home-divider: #243049;
+  --home-divider: rgb(141 180 255 / .09);
   --app-focus: #8db4ff;
 }
 
-html[data-theme="dark"] body.app {
+html[data-theme="dark"] body.app,
+html[data-theme="dark"] body.app-v2 {
   --app-bg: #0b1120;
   --app-soft: #1d2840;
+  --home-divider: rgb(141 180 255 / .09);
   --app-focus: #8db4ff;
 }
 
@@ -54,6 +56,7 @@ html[data-theme="dark"] .circle-card:hover { border-color: #3b4a69; }
 html[data-theme="dark"] .circle-card.add { color: #b3bfd4; }
 html[data-theme="dark"] #circle-dialog,
 html[data-theme="dark"] #edit-dialog,
+html[data-theme="dark"] #brief-dialog,
 html[data-theme="dark"] #note-dialog,
 html[data-theme="dark"] #todo-dialog,
 html[data-theme="dark"] #shift-dialog,
@@ -62,7 +65,8 @@ html[data-theme="dark"] #shift-clear-dialog,
 html[data-theme="dark"] #med-dialog,
 html[data-theme="dark"] #item-dialog,
 html[data-theme="dark"] #stock-dialog,
-html[data-theme="dark"] #history-dialog { background: #141c2e; }
+html[data-theme="dark"] #history-dialog,
+html[data-theme="dark"] #activity-dialog { background: #141c2e; }
 html[data-theme="dark"] .btn-ghost {
   border-color: #34425f;
   background: #222d44;
@@ -77,6 +81,19 @@ html[data-theme="dark"] .seg-tab { color: #b3bfd4; }
 html[data-theme="dark"] .seg-tab[aria-selected="true"] { background: #141c2e; }
 html[data-theme="dark"] .color-label { color: #b3bfd4; }
 /* ---- app-ui.css surfaces ---- */
+html[data-theme="dark"] body.app .app-header {
+  border-bottom: 0;
+  background: transparent;
+}
+html[data-theme="dark"] body.app .app-header::before {
+  background: linear-gradient(
+    to bottom,
+    rgb(11 17 32 / .48) 0%,
+    rgb(11 17 32 / .22) 45%,
+    rgb(11 17 32 / .06) 76%,
+    transparent 100%
+  );
+}
 html[data-theme="dark"] body.app .app-header > :is(.brand-mark, .nav, .app-account),
 html[data-theme="dark"] body.app .side { background: #141c2e; }
 html[data-theme="dark"] body.app .app-header .nav-item.active[aria-disabled] { color: #b3bfd4; }
@@ -179,7 +196,16 @@ html[data-theme="dark"] .settings-btn { color: #b3bfd4; }
 html[data-theme="dark"] .settings-btn { background: #141c2e; }
 html[data-theme="dark"] .settings-menu { background: #141c2e; }
 html[data-theme="dark"] .settings-item.danger:hover { background: #3a1b1b; }
-html[data-theme="dark"] .note-input:focus { background: #141c2e; }
+html[data-theme="dark"] .btn-handoff { background: #141c2e; }
+html[data-theme="dark"] .chat-log { background: #101827; }
+html[data-theme="dark"] .chat-assistant,
+html[data-theme="dark"] .chat-confirm { background: #1a2438; color: #e6ebf5; }
+html[data-theme="dark"] .chat-input { background: #1a2438; color: #e6ebf5; }
+html[data-theme="dark"] .chat-input:focus { background: #141c2e; }
+html[data-theme="dark"] .chat-user { background: #32466e; }
+html[data-theme="dark"] .chat-suggestion { background: #1a2438; color: #e6ebf5; border-color: #3a4760; }
+html[data-theme="dark"] .chat-confirm-preview,
+html[data-theme="dark"] .chat-access { color: #b3bfd4; }
 /* ---- pharmacy.css surfaces ---- */
 html[data-theme="dark"] .rx-chip { color: #b3bfd4; }
 html[data-theme="dark"] .rx-chip { background: #222d44; }
@@ -297,6 +323,10 @@ html[data-theme="dark"] body.app #circle-root :is(.circle-heading .hero-desc, .p
   color: #b3bfd4;
 }
 
+html[data-theme="dark"] body.app #circle-root .circle-slots > .slot:not(.is-maximized) :is(.rx-doses, .ai-list) {
+  scrollbar-color: #34425f transparent;
+}
+
 html[data-theme="dark"] label.l { color: #b3bfd4; }
 html[data-theme="dark"] .field input:focus {
   background: #141c2e;
@@ -309,3 +339,122 @@ html[data-theme="dark"] .btn-clear { border-color: #5a2a2a; }
 html[data-theme="dark"] .btn-clear:hover { background: #3a1b1b; }
 html[data-theme="dark"] .btn-danger-solid { background: #d92d20; color: #fff; }
 html[data-theme="dark"] .btn-danger-solid:hover:not(:disabled) { background: #f04438; }
+
+/* Pharmacy stat numbers */
+html[data-theme="dark"] body.app .rx-stat-low strong { color: #f5c869; }
+html[data-theme="dark"] body.app .rx-stat-out strong { color: #ff9b92; }
+html[data-theme="dark"] body.app .rx-stat-soon strong { color: #ffb27a; }
+html[data-theme="dark"] body.app-v2 .home-dot-pending { border-color: #5b6b87; }
+
+/* Join request sent */
+html[data-theme="dark"] .join-sent .state-icon {
+  background: #0f3a36;
+  box-shadow: 0 0 0 8px rgba(45, 212, 191, .12);
+}
+
+/* Toast, skeletons, and pharmacy search */
+html[data-theme="dark"] .kalin-toast {
+  background: #e6ebf5;
+  color: #0b1220;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .42);
+}
+
+html[data-theme="dark"] .kalin-skel {
+  background: #1e2940;
+}
+
+html[data-theme="dark"] body.app .rx-search {
+  border-color: #34425f;
+  background: #1a2438;
+  color: var(--ink);
+}
+
+/* Auth pages (login.html, reset-password.html) */
+html[data-theme="dark"] body:not(.app) {
+  background: #0b1120;
+  color: var(--ink);
+}
+
+html[data-theme="dark"] body:not(.app) .brand {
+  background:
+    radial-gradient(60% 50% at 18% 108%, rgb(45 212 191 / .12), transparent 70%),
+    radial-gradient(55% 45% at 100% 0%, rgb(141 180 255 / .14), transparent 70%),
+    linear-gradient(160deg, #14233f, #0b1120 55%, #050b18);
+}
+
+html[data-theme="dark"] body:not(.app) .panel {
+  background-color: #0b1120;
+  background-image:
+    linear-gradient(135deg, rgb(255 255 255 / .08), rgb(141 180 255 / .025) 42%, transparent 64%, rgb(141 180 255 / .06)),
+    radial-gradient(ellipse at 86% 12%, rgb(86 131 208 / .16), transparent 52%),
+    linear-gradient(160deg, rgb(20 28 46 / .94), rgb(11 17 32 / .98));
+  border-left: 1px solid rgb(148 184 255 / .16);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / .12),
+    inset 1px 0 0 rgb(255 255 255 / .05),
+    -18px 0 44px rgb(0 0 0 / .18);
+  color: var(--ink);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  backdrop-filter: blur(18px) saturate(1.35);
+}
+
+html[data-theme="dark"] body:not(.app) .auth-theme-toggle {
+  border-color: rgb(148 184 255 / .28);
+  background: rgb(26 36 56 / .76);
+  color: #e6ebf5;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 4px 14px rgb(0 0 0 / .24);
+}
+
+html[data-theme="dark"] body:not(.app) .auth-theme-toggle:hover {
+  background: rgb(44 60 92 / .94);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 6px 18px rgb(0 0 0 / .3);
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  html[data-theme="dark"] body:not(.app) .panel {
+    background-color: #0b1120;
+    background-image:
+      linear-gradient(135deg, rgb(255 255 255 / .12), rgb(141 180 255 / .04) 42%, transparent 64%, rgb(141 180 255 / .08)),
+      radial-gradient(ellipse at 86% 12%, rgb(86 131 208 / .22), transparent 52%),
+      linear-gradient(160deg, #1a2438, #0b1120);
+    border-left-color: #5b6d8d;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / .12),
+      inset 0 0 0 1px rgb(141 180 255 / .16),
+      -18px 0 44px rgb(0 0 0 / .18);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  html[data-theme="dark"] body:not(.app) .auth-theme-toggle {
+    background: #1a2438;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+html[data-theme="dark"] body:not(.app) .field {
+  border-color: #34425f;
+  background: #1a2438;
+}
+
+html[data-theme="dark"] body:not(.app) .field input {
+  color: var(--ink);
+}
+
+html[data-theme="dark"] body:not(.app) .btn,
+html[data-theme="dark"] body:not(.app) .submit {
+  background: #e6ebf5;
+  color: #0b1220;
+}
+
+html[data-theme="dark"] body:not(.app) .btn:hover,
+html[data-theme="dark"] body:not(.app) .submit:hover {
+  background: #cbd6ec;
+}
+
+html[data-theme="dark"] body:not(.app) .reset-box,
+html[data-theme="dark"] body:not(.app) .confirm-box {
+  border-color: #2a3650;
+  background: #141c2e;
+}

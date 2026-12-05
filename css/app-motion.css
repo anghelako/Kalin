@@ -3,8 +3,10 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
   &.kalin-enter :where(
     .home-card, .home-brief, .home-attention-row, .home-shift-row, .home-circle-row,
     .home-activity-row, .request-row, #circle-root *, .cal-panel, #pharm-root *,
-    .circle-card, .crc-card, .home-ring-arc
+    .circle-card, .crc-card, .home-ring-arc,
+    .app-header > .brand-mark, .app-header > .nav, .app-header > .app-account, .side
   ),
+  & .app-header .nav-item.active::after,
   & :is(#notif .dot, .duty-dot.on, .crc-duty-dot.on) { animation: none !important; }
 
   html.kalin-hidden &::before { animation-play-state: paused; }
@@ -29,15 +31,15 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
   @view-transition { navigation: auto; }
 
   :root {
-    --motion-vt-in: 240ms;
-    --motion-vt-out: 120ms;
+    --motion-vt-in: 300ms;
+    --motion-vt-out: 160ms;
     --motion-vt-tab: 320ms;
   }
 
   @media (max-width: 680px) {
     :root {
-      --motion-vt-in: 168ms;
-      --motion-vt-out: 84ms;
+      --motion-vt-in: 220ms;
+      --motion-vt-out: 120ms;
       --motion-vt-tab: 224ms;
     }
   }
@@ -50,18 +52,28 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
     animation: none;
   }
   ::view-transition-old(*) { visibility: hidden; }
-  ::view-transition-old(root) {
+  ::view-transition-old(kalin-main) {
     visibility: visible;
     animation: kalin-vt-out var(--motion-vt-out) ease-out both;
   }
-  ::view-transition-new(root) {
+  ::view-transition-new(kalin-main) {
     animation: kalin-vt-in var(--motion-vt-in) cubic-bezier(.22, 1, .36, 1) both;
   }
-  ::view-transition-group(kalin-tab-active) {
-    z-index: 1;
-    animation: revert;
-    animation-duration: var(--motion-vt-tab);
-    animation-timing-function: cubic-bezier(.22, 1, .36, 1);
+
+  body > :is(.main, .page) {
+    view-transition-name: kalin-main;
+  }
+
+  body.kalin-page-enter > :is(.main, .page) {
+    animation: kalin-vt-in var(--motion-vt-in) cubic-bezier(.22, 1, .36, 1) both;
+  }
+
+  body.kalin-page-leave {
+    pointer-events: none;
+  }
+
+  body.kalin-page-leave > :is(.main, .page) {
+    animation: kalin-vt-out var(--motion-vt-out) ease-out both;
   }
 
   html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
@@ -88,22 +100,12 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
     & .app-header > .nav { view-transition-name: kalin-tabs; }
     & .app-header > .app-account { view-transition-name: kalin-account; }
     & > .side { view-transition-name: kalin-rail; }
-    & .app-header .nav > .nav-item.active[aria-current="page"] {
-      view-transition-name: kalin-tab-active;
-    }
     @media (max-width: 680px) {
       & .app-header > .nav { view-transition-name: kalin-bottombar; }
       & > .side { view-transition-name: none; }
     }
 
     :is(html.kalin-vt, html:active-view-transition) & {
-      & .app-header > :is(.brand-mark, .nav, .app-account),
-      & > .side {
-        background-color: rgb(var(--glass-rgb));
-        -webkit-backdrop-filter: none;
-        backdrop-filter: none;
-      }
-
       &.kalin-enter :is(.app-header > .brand-mark, .app-header > .nav, .app-header > .app-account, .side),
       & .app-header .nav-item.active::after { animation: none !important; }
     }
@@ -275,7 +277,6 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
           opacity: 0;
           pointer-events: none;
         }
-        &.kalin-enter .side::after { animation: kalin-active-ring 320ms var(--ease-out); }
       }
     }
 
@@ -289,8 +290,8 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
   ::view-transition { display: none; }
 }
 
-@keyframes kalin-vt-out { to { opacity: 0; } }
-@keyframes kalin-vt-in { from { opacity: 0; transform: translateY(7px); } }
+@keyframes kalin-vt-out { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes kalin-vt-in { from { opacity: 0; transform: translateY(12px); } }
 @keyframes kalin-menu-rise { from { transform: translateY(6px); } }
 @keyframes kalin-message-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes kalin-busy-spin { to { transform: rotate(1turn); } }

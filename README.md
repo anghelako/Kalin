@@ -36,7 +36,7 @@ Captured locally with synthetic demo data. Select an image to see it at full siz
   <tr>
     <td width="50%" align="center" valign="top">
       <p><strong>Care circle</strong></p>
-      <a href="images/screenshots/circle-desktop.png"><img src="images/screenshots/circle-desktop.png" width="260" alt="Circle duty, medication, tasks, shifts and notes panels"></a>
+      <a href="images/screenshots/circle-desktop.png"><img src="images/screenshots/circle-desktop.png" width="260" alt="Circle duty, medication, tasks, shifts and Care Chat"></a>
     </td>
     <td width="50%" align="center" valign="top">
       <p><strong>Calendar</strong></p>
@@ -76,7 +76,8 @@ Captured locally with synthetic demo data. Select an image to see it at full siz
 - Set specific shift times, including shifts that continue past midnight.
 - See who is on duty now, using assignment-name snapshots where available.
 - Add one-off or recurring tasks, tick individual repeating time slots, and filter Today, Week or All.
-- Add notes and read the five newest notes with author names and Manila dates.
+- Prepare care notes through Care Chat and save them after confirmation.
+- Edit circle details and control optional AI consent as the owner.
 
 **Medication and inventory**
 
@@ -92,7 +93,7 @@ Captured locally with synthetic demo data. Select an image to see it at full siz
 - Switch between light and dark themes; the initial choice follows the device setting.
 - Use responsive layouts, labeled dialogs, live status regions and keyboard-operated menus.
 
-The optional handoff Edge Function is disabled by default. It requires both an explicit deployment flag and per-circle consent. It is separate from Home's local brief; this README does not claim a visible handoff-generation control in the current app.
+Optional Care Chat supports circle lookups and confirmed actions for notes, doses, tasks, shifts, inventory and medication schedules. Owner actions still require owner permissions. Saved summaries and handoff drafts are separate from Home’s local brief. Both Edge Functions require explicit deployment flags and per-circle consent; the source defaults to disabled.
 
 ## How it works
 
@@ -104,7 +105,7 @@ flowchart LR
   Browser --> DB[Postgres with RLS]
   Browser --> RPC[Controlled RPC functions]
   RPC --> DB
-  Optional[Optional handoff client] --> Edge[Handoff Edge Function]
+  Optional[Optional Care Chat and drafts] --> Edge[Edge Functions]
   Edge --> DB
   Edge --> Provider[Gemini]
 ```
@@ -139,7 +140,7 @@ Leaving releases assignments whose Manila end time has not passed, including ove
 | Frontend | HTML, CSS and vanilla JavaScript; classic scripts |
 | Backend | Supabase/PostgreSQL, RLS policies and RPC functions |
 | Authentication | Supabase JS `2.45.4`, pinned in page CDN URLs |
-| Optional backend | Deno Edge Function with Gemini; disabled by default |
+| Optional backend | Deno Edge Functions with Gemini; disabled by default |
 | Hosting | Static files; no build step |
 | Tests | Node.js built-in test runner with mocks; separate browser harnesses |
 | Fonts | Figtree and Inter from Google Fonts |
@@ -148,7 +149,7 @@ Leaving releases assignments whose Manila end time has not passed, including ove
 
 ### Prerequisites and clone
 
-Use your own Supabase project and a static server such as VS Code Live Server. Node.js is needed for local checks. No package manifest or dependency installation is required for the static app and pure-JavaScript tests.
+Use your own Supabase project and a static server such as VS Code Live Server. Node.js is needed for local checks. The static app has no build step. Local test scripts use Node.js built-ins and require no dependency installation.
 
 ```sh
 git clone https://github.com/anghelako/Kalin.git
@@ -172,6 +173,8 @@ Review [deploy and operations](#deploy-and-operations), back up the target envir
 | [20261126110000_task_completions.sql](supabase/migrations/20261126110000_task_completions.sql) | Per-date/time completion records for recurring tasks |
 | [20261128090000_shift_custom_times.sql](supabase/migrations/20261128090000_shift_custom_times.sql) | Specific and overnight shift times, cutoffs and departure handling |
 | [20261128110000_edit_shifts.sql](supabase/migrations/20261128110000_edit_shifts.sql) | Owner shift edits with start-time and past-date guards |
+| [20261130100000_care_chat.sql](supabase/migrations/20261130100000_care_chat.sql) | Private chat reservations and per-member rate limits |
+| [20261203090000_care_chat_owner_edits.sql](supabase/migrations/20261203090000_care_chat_owner_edits.sql) | Owner update grants for medication schedule fields |
 
 Manual validation/rollback scripts in [supabase/migrations/manual](supabase/migrations/manual) are separate from forward migrations. Review dependencies and recoverability before rollback; reverse the original batches C, B, then A only when applicable. Migration comments are historical records, not evidence of this checkout's live deployment state.
 
@@ -187,34 +190,24 @@ Serve the repo root with Live Server at `http://127.0.0.1:5500`. [index.html](in
 
 ### Run checks
 
-Run syntax checks in PowerShell:
-
-```powershell
-Get-ChildItem js/*.js | ForEach-Object {
-    node --check $_.FullName
-    if ($LASTEXITCODE -ne 0) { throw "Syntax check failed" }
-}
-```
-
-Run the retained frontend and handoff suites:
+Run syntax checks and the test suites:
 
 ```sh
-node --test tests/batch-b-frontend.test.cjs supabase/tests/batch_c_handoff.test.mjs
+npm run check
+npm test
 ```
 
-Additional pure-JavaScript checks cover recurring tasks and themes:
+The scripts in [package.json](package.json) check JavaScript syntax and run every pure-JavaScript frontend and Edge Function suite. No package installation is needed.
 
-```sh
-node --test tests/task-recurring.test.cjs tests/theme.test.cjs
-```
-
-The [browser harness](supabase/tests/batch_c_browser.mjs) uses synthetic data and blocks external requests. It checks the actual pages, dialogs, task/dose/note actions, theme and mobile layouts. It requires an existing Playwright/Chromium installation; `BATCH_C_PLAYWRIGHT_JS` and `BATCH_C_CHROMIUM` can point to those local installations. These checks do not validate a hosted database or real accounts. No `npm test` script is supplied.
+The [browser harness](supabase/tests/batch_c_browser.mjs) uses synthetic data and blocks external requests. Run `npm run test:browser` with an existing Playwright/Chromium installation; `BATCH_C_PLAYWRIGHT_JS` and `BATCH_C_CHROMIUM` can point to those installations. It checks pages, dialogs, task/dose actions and disabled chat consent, themes and mobile layouts. These checks do not validate hosted services or real accounts.
 
 ## Project structure
 
 ```text
 .
 ├── README.md             # Overview and setup
+├── package.json          # Dependency-free test commands
+├── scripts/              # JavaScript syntax checker
 ├── index.html            # Static sign-in redirect
 ├── login.html            # Sign-in and signup entry point
 ├── reset-password.html   # Password recovery
@@ -241,6 +234,7 @@ The [browser harness](supabase/tests/batch_c_browser.mjs) uses synthetic data an
 | [js/home.js](js/home.js), [js/circles.js](js/circles.js), [js/pharmacies.js](js/pharmacies.js) | Home overview and directories |
 | [js/circle.js](js/circle.js), [js/todo.js](js/todo.js), [js/calendar.js](js/calendar.js) | Circle panels, recurring tasks and shifts |
 | [js/pharmacy-core.js](js/pharmacy-core.js), [js/pharmacy.js](js/pharmacy.js), [js/medication.js](js/medication.js) | Inventory, schedules and doses |
+| [js/confirm.js](js/confirm.js), [css/confirm.css](css/confirm.css) | Shared confirmation and notice dialogs |
 | [js/kalin-time.js](js/kalin-time.js), [js/theme.js](js/theme.js), [js/motion.js](js/motion.js) | Manila dates/clock, theme and motion |
 | [css/login.css](css/login.css), [css/dashboard.css](css/dashboard.css), [css/app-ui.css](css/app-ui.css) | Shared tokens, forms, layout and app components |
 | [css/circle.css](css/circle.css), [css/calendar.css](css/calendar.css), [css/pharmacy.css](css/pharmacy.css) | Page and medication styles |
@@ -263,12 +257,15 @@ The supplied SQL enables RLS on the tables below. These are source-defined permi
 | `circle_tasks` | Members | Add/update; creator or owner deletes |
 | `circle_task_completions` | Members | Members add their completion slots and remove circle completion slots |
 | `pharmacy_items` | Members | Owner metadata writes; stock changes through functions |
-| `medication_schedules` | Members | Owner adds against active same-circle items or stops schedules |
+| `medication_schedules` | Members | Owner adds, edits allowed fields or stops schedules |
 | `medication_doses` | Members | Mark/undo RPCs |
 | `stock_movements` | Members | Inventory/dose functions |
 | `ai_log` | Members | Controlled generation writer; no direct browser insert |
 | `home_digests` | Legacy cache | Home now assembles its brief locally; retired endpoint returns 410 |
 | `private.ai_generation_reservations` | No direct browser access | Controlled generation routines |
+| `private.care_chat_reservations` | No direct browser access | Membership/consent-checked chat quota RPC |
+
+Chat reservations allow up to 50 messages per member per Manila day, with a two-second per-circle cooldown. Chat confirmations expire after five minutes; they are not stored as single-use actions.
 
 Main browser RPCs include `request_to_join`, `respond_to_join_request`, `claim_shift`, `release_shift`, `create_pharmacy_item`, `adjust_pharmacy_stock`, `mark_dose_taken` and `undo_dose`. Authenticated clients cannot directly update stock balances; dose/stock functions maintain the ledger. See [Smoke test](#smoke-test) before rollout.
 
@@ -297,7 +294,7 @@ Additional ownership guards emit `circle_owner_must_be_creator`, `circle_creator
 ## Security and privacy
 
 - Only your project's public key belongs in browser configuration; provider and privileged credentials stay server-side.
-- RLS is enabled in the baseline for its application tables, in the task-completion migration for completion records, and in Batch C for private reservations. This is source verification, not a live-policy audit.
+- RLS is enabled in the baseline for its application tables, in the task-completion migration for completion records, and in Batch C and the Care Chat migration for private reservations. This is source verification, not a live-policy audit.
 - Controlled stock/shift functions use caller checks and fixed search paths; review their privileged execution mode, grants and revoked public access when changing them.
 - Shared DOM helpers use `textContent` and element creation; keep user content out of `innerHTML`.
 - [.gitignore](.gitignore) excludes environment files, local Supabase state, dependencies and common export artifacts. This is not proof of a secret-free history.
@@ -306,7 +303,7 @@ Not verified here: live RLS with real accounts, fresh-database migration executi
 
 ## Deploy and operations
 
-Host static files from the repo root, for example with GitHub Pages, with [index.html](index.html) as the entry point. Add the hosted origin and exact auth redirects to Supabase Auth URL Configuration; remove development localhost/wildcard entries from production settings. Static hosting does not deploy database migrations or Edge Functions. Back up affected schema/data and verify recovery before a separately authorized backend rollout; protect exports outside Git.
+Host static files from the repo root, for example with GitHub Pages, with [index.html](index.html) as the entry point. Add the hosted origin and exact auth redirects to Supabase Auth URL Configuration; remove development localhost/wildcard entries from production settings. Static hosting does not deploy database migrations or Edge Functions. Optional backend configuration uses `HANDOFF_BRIEF_ENABLED` and `CARE_CHAT_ENABLED`, exact allowed-origin lists, `GEMINI_API_KEY` and `GEMINI_MODEL`; chat also requires a server-only `CARE_CHAT_ACTION_SECRET` of at least 32 characters. Keep all provider and action secrets in Edge Function settings. Back up affected schema/data and verify recovery before a separately authorized backend rollout; protect exports outside Git.
 
 ## Smoke test
 
@@ -318,18 +315,18 @@ Use a disposable, authorized environment and synthetic owner/member/outsider acc
 - [ ] Add one-off/recurring tasks, tick individual slots, and check date filters.
 - [ ] Mark a dose, check duplicate handling/stock history, undo, and verify member/owner undo rules.
 - [ ] Leave as a member; check eligible shifts reopen, completed names/history remain and circle access is lost. Check that an owner cannot leave.
-- [ ] Add a note and verify the newest-note list, Home progress/attention, themes and browser console.
+- [ ] Save a confirmed care note through chat; verify Home progress/attention, themes and the browser console.
+- [ ] Verify circle consent, disabled-deployment errors, chat confirmations and owner-only chat actions.
 - [ ] Verify RLS across the data tables with all three roles, including loss of access after departure.
 
 ## Status and roadmap
 
 | Status | Scope |
 |---|---|
-| Implemented | Circles/invites/departure, Home overview, custom/overnight shifts, owner shift edits and bulk deletion, recurring tasks, medications, inventory, notes list/add and themes |
-| Optional backend | Default-off handoff generation; retired `home-digest` endpoint returns 410 |
-| Not built yet | Ownership transfer, shift swaps, note deletion UI and editing an existing medication schedule |
-| Retained but not exposed | Circle detail editing helper/dialog without an active edit menu |
-| Known limitations | Baseline untested on a fresh database; live policies, hosting and provider behavior not verified here |
+| Implemented | Circles/invites/departure, Home overview, custom/overnight shifts, owner shift edits and bulk deletion, recurring tasks, medications, inventory, confirmed care notes, Care Chat and themes |
+| Optional backend | Consent-gated Care Chat, summary/handoff generation; retired `home-digest` endpoint returns 410 |
+| Not built yet | Ownership transfer, shift swaps and a standalone note list/delete UI |
+| Known limitations | Baseline untested on a fresh database; live policies, hosting and provider behavior not verified here; chat confirmations lack single-use enforcement; note minimization is not guaranteed de-identification |
 
 ## Contributing
 

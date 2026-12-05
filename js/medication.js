@@ -27,6 +27,7 @@
     if (!statusEl) return;
     statusEl.textContent = text;
     statusEl.className = 'rx-status' + (isError ? ' is-error' : '');
+    if (text && !isError) window.KalinToast?.show(text);
   }
 
   function itemOf(id) {
@@ -141,9 +142,12 @@
   }
 
   async function stopSchedule(schedule, item) {
-    const ok = window.confirm(
-      'Stop giving ' + Rx.medicineName(item) + ' on this schedule? Past doses stay in the history.'
-    );
+    const ok = await KalinConfirm.ask({
+      title: 'Stop giving ' + Rx.medicineName(item) + '?',
+      message: 'This schedule will stop. Past doses stay in the history.',
+      confirmLabel: 'Stop schedule',
+      tone: 'warning'
+    });
     if (!ok) return;
 
     const { data, error } = await client
@@ -572,6 +576,10 @@
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && state === 'ready' && circleId) load(true);
+  });
+
+  document.addEventListener('kalin:medication-changed', event => {
+    if (event.detail?.circleId === circleId && state === 'ready') load(true);
   });
 
   setupDialog();

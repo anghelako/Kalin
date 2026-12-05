@@ -91,10 +91,8 @@ try {
   await circle.locator('#todo-due').fill('2026-12-05');
   await circle.locator('#todo-save').click();
   await circle.getByText('Synthetic browser check', { exact: true }).waitFor();
-  await circle.getByRole('button', { name: 'Add note', exact: true }).click();
-  await circle.locator('#note-body').fill('Synthetic browser note.');
-  await circle.locator('#note-save').click();
-  await circle.getByText('Synthetic browser note.', { exact: true }).waitFor();
+  assert.ok(await circle.locator('.chat-input').isDisabled(), 'Care Chat respects disabled circle consent');
+  await circle.locator('.chat-archive-toggle').click();
   await circle.getByRole('button', { name: 'Mark taken', exact: true }).first().click();
   await circle.waitForFunction(() => window.__mock.rpcs.includes('mark_dose_taken'));
   await circle.getByRole('button', { name: 'Undo', exact: true }).last().click();
@@ -135,8 +133,22 @@ try {
     assert.equal(await mobile.locator('html').getAttribute('data-theme'), 'dark');
     await mobile.close();
   }
+  if (process.env.KALIN_CAPTURE_SCREENSHOTS === '1') {
+    for (const [url, name, width] of [
+      ['/dashboard.html', 'home-desktop.png', 1440],
+      ['/circle.html?id=' + circleId, 'circle-desktop.png', 1440],
+      ['/calendar.html', 'calendar.png', 1440],
+      ['/pharmacy.html?id=' + circleId, 'pharmacy.png', 1440],
+      ['/circles.html', 'circles.png', 1440],
+      ['/dashboard.html', 'home-mobile.png', 390]
+    ]) {
+      const page = await open(url, width);
+      await page.screenshot({path: resolve(root, 'images/screenshots', name), fullPage: width !== 390, animations: 'disabled'});
+      await page.close();
+    }
+  }
   assert.deepEqual(errors, [], 'No uncaught browser errors');
   assert.deepEqual(missing, [], 'No missing local assets');
   assert.deepEqual(external, [], 'No external application requests');
-  console.log('Offline browser checks passed: entry/auth pages, Home/theme, recurring tasks/focus, note and dose actions, calendar dialogs, pharmacy, directories and mobile layout.');
+  console.log('Offline browser checks passed: entry/auth pages, Home/theme, recurring tasks/focus, consent and dose actions, calendar dialogs, pharmacy, directories and mobile layout.');
 } finally { await browser.close(); }

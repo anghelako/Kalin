@@ -1,0 +1,133 @@
+/* In-app confirmation / notice dialog (js/confirm.js). Self-contained, with its own dark theme. */
+
+.kalin-confirm {
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: #fff;
+  color: var(--ink, #0a1224);
+  box-shadow: 0 24px 60px rgb(5 11 24 / .35), inset 0 0 0 1px rgb(8 18 36 / .06);
+  overflow: hidden;
+  font-family: var(--body, system-ui, sans-serif);
+
+  &[open] { animation: kc-in .2s ease-out; }
+  &::backdrop { background: rgb(8 18 36 / .5); backdrop-filter: blur(3px); }
+}
+
+@keyframes kc-in {
+  from { opacity: 0; transform: translateY(8px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kalin-confirm[open] { animation: none; }
+}
+
+.kc-panel { padding: 26px 26px 22px; }
+
+.kc-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 16px;
+  border-radius: 50%;
+  background: #dff0ff;
+  color: #0b5394;
+
+  & svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+.kalin-confirm[data-tone="danger"] .kc-icon { background: #fee4e2; color: #b42318; }
+.kalin-confirm[data-tone="warning"] .kc-icon { background: #fff1cc; color: #8a5a00; }
+
+.kc-title {
+  margin: 0 0 8px;
+  font: 800 20px/1.25 var(--display, var(--body, system-ui, sans-serif));
+  letter-spacing: -.01em;
+  overflow-wrap: anywhere;
+}
+
+.kc-message {
+  margin: 0;
+  color: var(--muted, #4a566e);
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.kc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.kc-btn {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 12px;
+  font: 600 14px var(--body, system-ui, sans-serif);
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+
+  &[hidden] { display: none; }
+  &:focus-visible { outline: 2px solid var(--app-focus, #436aab); outline-offset: 2px; }
+}
+
+.kc-cancel {
+  border: 1px solid var(--line, #dbe2ec);
+  background: transparent;
+  color: var(--ink, #0a1224);
+
+  &:hover { background: var(--field, #f3f6fa); }
+}
+
+.kc-confirm {
+  border: 0;
+  background: var(--navy-900, #0a1224);
+  color: #fff;
+
+  &:hover { background: var(--navy-800, #16233d); }
+}
+
+.kalin-confirm[data-tone="danger"] .kc-confirm { background: #b42318; }
+.kalin-confirm[data-tone="danger"] .kc-confirm:hover { background: #912018; }
+
+@media (max-width: 480px) {
+  .kc-panel { padding: 22px 20px 18px; }
+  .kc-actions { flex-direction: column-reverse; }
+  .kc-btn { width: 100%; }
+}
+
+/* ---------- Dark theme ---------- */
+
+html[data-theme="dark"] .kalin-confirm {
+  background: #141c2e;
+  box-shadow: 0 24px 60px rgb(0 0 0 / .6), inset 0 0 0 1px #2a3650;
+}
+
+html[data-theme="dark"] .kalin-confirm .kc-icon { background: #12304f; color: #8ec5ff; }
+html[data-theme="dark"] .kalin-confirm[data-tone="danger"] .kc-icon { background: #3a1b1b; color: #ff9b92; }
+html[data-theme="dark"] .kalin-confirm[data-tone="warning"] .kc-icon { background: #33290f; color: #f5c869; }
+
+html[data-theme="dark"] .kalin-confirm .kc-cancel { border-color: #34425f; }
+html[data-theme="dark"] .kalin-confirm .kc-cancel:hover { background: #1a2438; }
+
+/* --navy-900 turns light in dark mode, so the default confirm button needs dark text */
+html[data-theme="dark"] .kalin-confirm .kc-confirm { color: #0b1220; }
+html[data-theme="dark"] .kalin-confirm[data-tone="danger"] .kc-confirm { background: #d92d20; color: #fff; }
+html[data-theme="dark"] .kalin-confirm[data-tone="danger"] .kc-confirm:hover { background: #f04438; }

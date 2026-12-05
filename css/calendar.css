@@ -289,12 +289,6 @@ body.app.calendar-page { --app-space: clamp(12px, 1.65vw, 24px); }
   }
 }
 
-body.app .shift-top .sh-edit {
-  flex: none;
-  width: 28px;
-  height: 28px;
-}
-
 .btn-clear {
   display: inline-flex;
   align-items: center;

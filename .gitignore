@@ -11,3 +11,5 @@ supabase/.branches/
 *.dump
 *.sql.bak
 /KALIN_ARCHIVE_*/
+
+.finalize/
