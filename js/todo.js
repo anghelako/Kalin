@@ -293,7 +293,7 @@
         render();
         for (const control of controls) control.disabled = false;
         const row = content.querySelector('[data-task-id="' + task.id + '"]');
-        const slot = row?.querySelectorAll('input').find(input => input.dataset.time === time);
+        const slot = Array.from(row?.querySelectorAll('input') || []).find(input => input.dataset.time === time);
         (slot || add).focus();
       }
     }

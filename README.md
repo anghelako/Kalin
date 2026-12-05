@@ -183,7 +183,7 @@ Manual validation/rollback scripts in [supabase/migrations/manual](supabase/migr
 
 ### Run locally
 
-Serve the repo root with Live Server at `http://127.0.0.1:5500` and open [login.html](login.html). No `index.html` is supplied in this checkout. Never use `file://` URLs.
+Serve the repo root with Live Server at `http://127.0.0.1:5500`. [index.html](index.html) redirects to [login.html](login.html), with a plain link fallback. Never use `file://` URLs.
 
 ### Run checks
 
@@ -208,13 +208,14 @@ Additional pure-JavaScript checks cover recurring tasks and themes:
 node --test tests/task-recurring.test.cjs tests/theme.test.cjs
 ```
 
-Browser harnesses are separate and require Playwright; these Node suites do not validate a hosted database or real accounts. No `npm test` script is supplied.
+The [browser harness](supabase/tests/batch_c_browser.mjs) uses synthetic data and blocks external requests. It checks the actual pages, dialogs, task/dose/note actions, theme and mobile layouts. It requires an existing Playwright/Chromium installation; `BATCH_C_PLAYWRIGHT_JS` and `BATCH_C_CHROMIUM` can point to those local installations. These checks do not validate a hosted database or real accounts. No `npm test` script is supplied.
 
 ## Project structure
 
 ```text
 .
 ├── README.md             # Overview and setup
+├── index.html            # Static sign-in redirect
 ├── login.html            # Sign-in and signup entry point
 ├── reset-password.html   # Password recovery
 ├── dashboard.html        # Home overview
@@ -305,7 +306,7 @@ Not verified here: live RLS with real accounts, fresh-database migration executi
 
 ## Deploy and operations
 
-Host static files from the repo root, for example with GitHub Pages, and use `login.html` as the entry page because no root index is supplied. Add the hosted origin and exact auth redirects to Supabase Auth URL Configuration; remove development localhost/wildcard entries from production settings. Static hosting does not deploy database migrations or Edge Functions. Back up affected schema/data and verify recovery before a separately authorized backend rollout; protect exports outside Git.
+Host static files from the repo root, for example with GitHub Pages, with [index.html](index.html) as the entry point. Add the hosted origin and exact auth redirects to Supabase Auth URL Configuration; remove development localhost/wildcard entries from production settings. Static hosting does not deploy database migrations or Edge Functions. Back up affected schema/data and verify recovery before a separately authorized backend rollout; protect exports outside Git.
 
 ## Smoke test
 
@@ -328,7 +329,7 @@ Use a disposable, authorized environment and synthetic owner/member/outsider acc
 | Optional backend | Default-off handoff generation; retired `home-digest` endpoint returns 410 |
 | Not built yet | Ownership transfer, shift swaps, note deletion UI and editing an existing medication schedule |
 | Retained but not exposed | Circle detail editing helper/dialog without an active edit menu |
-| Known limitations | Missing root index; baseline untested on a fresh database; live policies, hosting and provider behavior not verified here |
+| Known limitations | Baseline untested on a fresh database; live policies, hosting and provider behavior not verified here |
 
 ## Contributing
 

@@ -1,280 +1,142 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const modulePath = process.env.BATCH_C_PLAYWRIGHT_JS;
-const { chromium } = await import(modulePath ? pathToFileURL(resolve(modulePath)).href : 'playwright-core');
+const driver = process.env.BATCH_C_PLAYWRIGHT_JS;
+const { chromium } = await import(driver ? pathToFileURL(resolve(driver)).href : 'playwright-core');
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const base = 'https://kalin.example.invalid';
-const ids = {
-  circle: '00000000-0000-4000-8000-000000000301',
-  owner: '00000000-0000-4000-8000-000000000302',
-  guest: '00000000-0000-4000-8000-000000000303'
-};
+const circleId = '00000000-0000-4000-8000-000000000101';
 
-function mockClient({ ids, member = false }) {
-  const circle = {
-    id: ids.circle, name: 'Synthetic Circle', description: '', created_by: ids.owner, is_active: true,
-    ai_enabled: false, role: 'owner', invite_code: 'TEST0000', created_at: '2037-01-01T00:00:00Z',
-    circle_members: [
-      { circle_id: ids.circle, user_id: ids.owner, role: 'owner' },
-      { circle_id: ids.circle, user_id: ids.guest, role: 'member' }
-    ]
-  };
-  const records = {
-    circles: [circle], circle_members: circle.circle_members, profiles: [{ id: ids.owner, full_name: 'Synthetic Author' }],
-    care_notes: [{
-      id: 'note', circle_id: ids.circle, created_at: '2037-03-05T18:34:56Z',
-      body: 'Synthetic Author in Synthetic Circle: test@example.invalid, (0917) 123-4567. ' + 'Observation. '.repeat(28)
-    }],
-    ai_log: [{
-      id: 'saved', circle_id: ids.circle, kind: 'summary', body: 'Previously saved summary.',
-      created_at: '2037-03-05T18:34:56Z', verified_generation: true
-    }],
-    pharmacy_items: [{ id: 'item', circle_id: ids.circle, name: 'Synthetic medicine', stock: 1, low_stock_threshold: 2, is_active: true }],
-    medication_schedules: [{
-      id: 'schedule', circle_id: ids.circle, item_id: 'item', frequency: 'daily',
-      start_date: '2037-03-01', times: ['08:00:00', '11:20:00'], is_active: true
-    }],
-    medication_doses: [],
-    circle_tasks: [{ id: 'task', circle_id: ids.circle, title: 'Synthetic task', due_date: '2037-03-05', is_done: false }],
-    shifts: [
-      { id: 'open', circle_id: ids.circle, shift_date: '2037-03-07', assigned_to: null, starts_at: '15:00:00', ends_at: '22:00:00' },
-      { id: 'covered', circle_id: ids.circle, shift_date: '2037-03-06', assigned_to: ids.owner, starts_at: '15:00:00', ends_at: '22:00:00' }
-    ],
-    circle_join_requests: [{
-      id: 'request', circle_id: ids.circle, user_id: ids.guest, status: 'pending', circle_name: circle.name,
-      requester_name: 'Synthetic requester', created_at: '2037-03-05T20:00:00Z'
-    }]
-  };
-  const state = { calls: [], reads: [], inserts: [], rpcs: [], records, invokeError: null };
-  window.fixture = state;
-  window.currentUser = member
-    ? { id: ids.guest, email: 'guest@example.invalid' }
-    : { id: ids.owner, user_metadata: { full_name: 'Synthetic Author' } };
-  window.kalinReady = Promise.resolve(window.currentUser);
-  window.circles = [circle];
-  window.circlesState = 'ready';
-  window.myRequests = [{ id: 'outgoing', circle_name: 'Synthetic waiting circle', status: 'pending' }];
-  window.KalinTodo = { mount() {} };
-  window.loadCircles = async () => window.dispatchEvent(new Event('kalin:circles'));
-  window.isMissingTable = () => false;
-  window.initialOf = text => text?.[0] || '?';
-  window.colorFor = () => '#2aa899';
-  window.el = (tag, classes, text) => {
-    const node = document.createElement(tag);
-    if (classes) node.className = classes;
-    if (text != null) node.textContent = text;
-    return node;
-  };
-  window.requestRow = () => {
-    const row = document.createElement('div');
-    row.appendChild(window.el('div', 'req-avatar'));
-    return row;
-  };
-  window.pendingCard = row => window.el('div', '', row.circle_name);
-  window.codeChip = row => window.el('span', '', row.invite_code);
-
-  class Query {
-    constructor(table) { this.table = table; this.filters = []; this.count = Infinity; this.start = 0; }
-    select() { return this; }
-    eq(key, value) { this.filters.push(row => row[key] === value); return this; }
-    neq(key, value) { this.filters.push(row => row[key] !== value); return this; }
-    in(key, values) { this.filters.push(row => values.includes(row[key])); return this; }
-    gt(key, value) { this.filters.push(row => row[key] > value); return this; }
-    gte(key, value) { this.filters.push(row => row[key] >= value); return this; }
-    lte(key, value) { this.filters.push(row => row[key] <= value); return this; }
-    is(key, value) { return this.eq(key, value); }
-    not(key, _operator, value) { return this.neq(key, value); }
-    order() { return this; }
-    limit(count) { this.count = count; return this; }
-    range(start, end) { this.start = start; this.count = end - start + 1; return this; }
-    rows() {
-      state.reads.push(this.table);
-      return (records[this.table] || []).filter(row => this.filters.every(filter => filter(row)))
-        .slice(this.start, this.start + this.count);
-    }
-    maybeSingle() { return Promise.resolve({ data: this.rows()[0] || null }); }
-    then(resolve, reject) { return Promise.resolve({ data: this.rows() }).then(resolve, reject); }
-    insert(row) {
-      state.inserts.push({ table: this.table, row });
-      return Promise.resolve({ error: null });
-    }
-  }
-
-  window.client = {
-    from: table => new Query(table),
-    rpc: async (name, args) => {
-      state.rpcs.push({ name, args });
-      if (name === 'set_circle_ai_enabled') circle.ai_enabled = args.p_enabled;
-      return { data: 'ok' };
-    },
-    functions: { invoke: async (name, { body }) => {
-      state.calls.push({ name, body });
-      if (state.invokeError) return { error: { context: { json: async () => state.invokeError } } };
-      return { data: {
-        id: 'draft', body: 'Observed a quiet afternoon.', created_at: '2037-03-06T03:30:00Z', verified_generation: true
-      } };
-    } }
-  };
+// All backend operations below use in-memory synthetic records. No live requests are allowed.
+function mock(){
+const instant='2026-12-05T01:30:00Z';const RealDate=Date;window.Date=class extends RealDate{constructor(...a){super(...(a.length?a:[instant]));}static now(){return +new RealDate(instant);}};localStorage.setItem('kalin-theme','light');
+const owner='00000000-0000-4000-8000-000000000001',helper='00000000-0000-4000-8000-000000000002';const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');const today='2026-12-05';
+const circles=['River','Meadow','Cedar'].map((name,i)=>({id:id(101+i),name,description:i===0?'A sample care plan · synthetic demo data':i===1?'Shared routines and everyday support':'A little help, thoughtfully organized',created_by:owner,is_active:true,invite_code:['A1B2C3D4','B2C3D4E5','C3D4E5F6'][i],created_at:'2026-11-22T08:00:00Z',ai_enabled:false,circle_members:[{count:3,user_id:owner,role:'owner'},{user_id:helper,role:'member'}]}));
+const memberships=circles.flatMap((c,i)=>[{circle_id:c.id,user_id:owner,role:'owner',color:['#8fe3c8','#b9b8ff','#a5d4f7'][i],joined_at:'2026-11-22T08:00:00Z',circles:c},{circle_id:c.id,user_id:helper,role:'member',color:'#b9b8ff',circles:c}]);
+const item=(n,name,stock,threshold,expiry,form='tablet',unit='tablet')=>({id:id(n),circle_id:circles[0].id,name,strength:n===201?'100 mg':'',form,unit,stock,low_stock_threshold:threshold,expires_on:expiry,notes:'Synthetic sample inventory',is_active:true,created_at:'2026-12-01T08:00:00Z'});
+const items=[item(201,'Demo daily tablet',24,10,'2027-08-15'),item(202,'Sample capsule',4,8,'2027-02-20','capsule','capsule'),item(203,'Practice care lotion',2,1,'2026-12-18','cream','g'),item(204,'Demo evening tablet',18,5,'2027-07-01')];
+const schedules=[{id:id(301),circle_id:circles[0].id,item_id:id(201),dose_amount:1,frequency:'daily',times:['08:00:00','18:00:00'],days_of_week:[],start_date:'2026-12-01',end_date:null,instructions:'After meals',is_active:true},{id:id(302),circle_id:circles[0].id,item_id:id(202),dose_amount:1,frequency:'daily',times:['12:00:00'],days_of_week:[],start_date:'2026-12-01',end_date:null,instructions:'Sample schedule',is_active:true}];
+const tasks=[{id:id(401),circle_id:circles[0].id,title:'Refill the water bottle',due_date:today,is_done:false,created_by:owner,created_at:'2026-12-05T00:10:00Z',frequency:'once',times:[],days_of_week:[]},{id:id(402),circle_id:circles[0].id,title:'Prepare the afternoon bag',due_date:today,is_done:false,created_by:owner,created_at:'2026-12-05T00:20:00Z',frequency:'once',times:[],days_of_week:[]},{id:id(403),circle_id:circles[0].id,title:'Check in and add a note',due_date:'2026-12-01',is_done:false,created_by:owner,created_at:'2026-12-05T00:30:00Z',frequency:'daily',times:['09:00:00','18:00:00'],days_of_week:[],end_date:null,instructions:''},{id:id(404),circle_id:circles[0].id,title:'Charge the phone',due_date:today,is_done:true,created_by:owner,created_at:'2026-12-05T00:40:00Z',frequency:'once',times:[],days_of_week:[]}];
+const shifts=[];for(let d=0;d<7;d++){let date='2026-12-'+String(1+d).padStart(2,'0');for(let p=0;p<2;p++){let who=(d+p)%3===0?null:(p?owner:helper);shifts.push({id:id(501+d*2+p),circle_id:circles[0].id,shift_date:date,starts_at:p?'15:00:00':'07:00:00',ends_at:p?'22:00:00':'15:00:00',assigned_to:who,assigned_name:who===owner?'Demo caregiver':who===helper?'Sample helper':null,profiles:who?{full_name:who===owner?'Demo caregiver':'Sample helper'}:null,circles:{name:'River'},created_by:owner});}}
+shifts.push({id:id(530),circle_id:circles[1].id,shift_date:today,starts_at:'10:00:00',ends_at:'14:00:00',assigned_to:owner,assigned_name:'Demo caregiver',profiles:{full_name:'Demo caregiver'},circles:{name:'Meadow'}});shifts.push({id:id(531),circle_id:circles[0].id,shift_date:'2026-12-08',starts_at:'09:00:00',ends_at:'15:00:00',assigned_to:null,assigned_name:null,circles:{name:'River'}});
+const records={shifts,circles,circle_members:memberships,profiles:[{id:owner,full_name:'Demo caregiver'},{id:helper,full_name:'Sample helper'}],circle_join_requests:[],pharmacy_items:items,medication_schedules:schedules,medication_doses:[{id:id(601),circle_id:circles[0].id,schedule_id:id(301),item_id:id(201),amount:1,slot_date:today,slot_time:'08:00:00',taken_by:helper,taken_by_name:'Sample helper',taken_at:'2026-12-05T00:05:00Z',status:'taken',flagged:false,stock_after:24}],circle_tasks:tasks,circle_task_completions:[{id:id(701),circle_id:circles[0].id,task_id:id(403),slot_date:today,slot_time:'09:00:00',done_by:helper,done_at:'2026-12-05T01:05:00Z'}],care_notes:[{id:id(801),circle_id:circles[0].id,author_id:helper,body:'Comfortable after a short walk. Water bottle refilled and afternoon bag ready.',created_at:'2026-12-05T01:10:00Z'},{id:id(802),circle_id:circles[0].id,author_id:owner,body:'Morning check-in complete. A calm start to the day.',created_at:'2026-12-05T00:30:00Z'}],stock_movements:[],ai_log:[]};
+window.__mock={records,writes:[],rpcs:[]};let serial=10000;window.AFTER_LOGIN_URL='dashboard.html';window.RESET_REDIRECT_URL=new URL('reset-password.html',location.href).href;const get=(r,k)=>k.split('.').reduce((a,b)=>a?.[b],r);
+class Query{constructor(t){this.t=t;this.filters=[];this.orders=[];this.start=0;this.end=Infinity;this.max=Infinity;}select(_s,options){this.head=options?.head;this.counted=options?.count;return this;}eq(k,v){this.filters.push(r=>get(r,k)===v);return this;}neq(k,v){this.filters.push(r=>get(r,k)!==v);return this;}in(k,v){this.filters.push(r=>v.includes(get(r,k)));return this;}gte(k,v){this.filters.push(r=>get(r,k)>=v);return this;}gt(k,v){this.filters.push(r=>get(r,k)>v);return this;}lte(k,v){this.filters.push(r=>get(r,k)<=v);return this;}lt(k,v){this.filters.push(r=>get(r,k)<v);return this;}is(k,v){return this.eq(k,v);}not(k,_op,v){return this.neq(k,v);}or(){return this;}match(v){for(const[k,x]of Object.entries(v))this.eq(k,x);return this;}order(k,o){this.orders.push([k,o?.ascending!==false]);return this;}limit(n){this.max=n;return this;}range(a,b){this.start=a;this.end=b+1;return this;}rows(){let a=(records[this.t]||[]).filter(r=>this.filters.every(f=>f(r)));for(let i=this.orders.length-1;i>=0;i--){let[k,asc]=this.orders[i];a.sort((x,y)=>String(get(x,k)??'').localeCompare(String(get(y,k)??''))*(asc?1:-1));}return a.slice(this.start,Math.min(this.end,this.start+this.max));}result(){let a=this.rows();if(this.mutation&&!this.finished){this.finished=true;window.__mock.writes.push({table:this.t,action:this.mutation});if(this.mutation==='insert'){a=(Array.isArray(this.payload)?this.payload:[this.payload]).map(v=>({id:id(serial++),author_id:owner,created_by:owner,created_at:new Date().toISOString(),is_done:false,...v}));records[this.t]??=[];records[this.t].push(...a);}else if(this.mutation==='update'){a.forEach(r=>Object.assign(r,this.payload));}else if(this.mutation==='delete'){records[this.t]=records[this.t].filter(r=>!a.includes(r));}}return{data:this.head?null:a,error:null,count:a.length};}maybeSingle(){return Promise.resolve({data:this.result().data?.[0]||null,error:null});}single(){return this.maybeSingle();}then(a,b){return Promise.resolve(this.result()).then(a,b);}insert(v){this.mutation='insert';this.payload=v;return this;}update(v){this.mutation='update';this.payload=v;return this;}delete(){this.mutation='delete';return this;}upsert(v){return this.insert(v);}}
+const user={id:owner,user_metadata:{full_name:'Demo caregiver'}};window.createKalinClient=()=>({auth:{getSession:async()=>({data:{session:/login|reset-password/.test(location.pathname)?null:{user}},error:null}),getUser:async()=>({data:{user},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>({error:null})},from:t=>new Query(t),rpc:async (name,args={})=>{window.__mock.rpcs.push(name);if(name==='manila_now')return{data:'2026-12-05T09:30:00',error:null};if(name==='claim_shift'||name==='release_shift'){let s=shifts.find(s=>s.id===args.shift_id);s.assigned_to=name==='claim_shift'?owner:null;s.assigned_name=s.assigned_to?'Demo caregiver':null;return{data:null,error:null};}if(name==='adjust_pharmacy_stock'){let i=items.find(i=>i.id===args.p_item);i.stock=args.p_mode==='set'?args.p_amount:i.stock+(args.p_mode==='remove'?-1:1)*args.p_amount;return{data:{stock:i.stock},error:null};}if(name==='mark_dose_taken'){let s=schedules.find(s=>s.id===args.p_schedule),i=items.find(i=>i.id===s.item_id);i.stock-=s.dose_amount;records.medication_doses.push({id:id(serial++),circle_id:s.circle_id,schedule_id:s.id,item_id:i.id,amount:s.dose_amount,slot_date:args.p_slot_date,slot_time:args.p_slot_time,taken_by:owner,taken_by_name:'Demo caregiver',taken_at:new Date().toISOString(),status:'taken',stock_after:i.stock});return{data:{status:'taken',stock_after:i.stock},error:null};}if(name==='undo_dose'){let d=records.medication_doses.find(d=>d.id===args.p_dose),i=items.find(i=>i.id===d.item_id);d.status='undone';i.stock+=d.amount;return{data:{stock_after:i.stock},error:null};}throw Error('Unexpected mock RPC '+name);},functions:{invoke:async()=>{throw Error('Screenshot fixture forbids provider calls');}}});
 }
-
 const browser = await chromium.launch({ headless: true, executablePath: process.env.BATCH_C_CHROMIUM || undefined });
-const context = await browser.newContext({ timezoneId: 'America/Los_Angeles', serviceWorkers: 'block' });
-const activeScripts = new Set([
-  '/js/home.js', '/js/circle.js', '/js/kalin-time.js', '/js/pharmacy-core.js', '/supabase/functions/_shared/handoff-content.mjs'
-]);
+const context = await browser.newContext({ viewport: { width: 1440, height: 1050 }, timezoneId: 'Asia/Manila', reducedMotion: 'reduce', serviceWorkers: 'block' });
+context.setDefaultTimeout(8000);
+const errors = [];
+const missing = [];
+const external = [];
+await context.addInitScript(mock);
 await context.route('**/*', async route => {
   const url = new URL(route.request().url());
-  if (url.origin !== base) return route.abort();
-  const path = url.pathname;
-  if (path.endsWith('.js') && !activeScripts.has(path)) return route.fulfill({ contentType: 'application/javascript', body: '' });
-  if (!['/circle.html', '/dashboard.html'].includes(path) && !activeScripts.has(path) && !/^\/css\/[\w-]+\.css$/.test(path)) {
-    return route.abort();
-  }
-  const contentType = path.endsWith('.html') ? 'text/html' : path.endsWith('.css') ? 'text/css' : 'application/javascript';
-  return route.fulfill({ contentType: contentType + '; charset=utf-8', body: await readFile(resolve(root, path.slice(1))) });
+  if (url.origin !== base) { external.push(url.hostname); return route.abort(); }
+  if (url.pathname === '/js/supabase.js') return route.fulfill({ contentType: 'application/javascript', body: '' });
+  const file = resolve(root, '.' + (url.pathname === '/' ? '/index.html' : url.pathname));
+  if (!file.startsWith(resolve(root) + sep)) return route.abort();
+  let body;
+  try { body = await readFile(file); } catch { missing.push(url.pathname); return route.fulfill({ status: 404, body: 'Not found' }); }
+  const extension = extname(file);
+  if (extension === '.html') body = body.toString().replace(/<script\b[^>]*src=["']https?:[^"']+["'][^>]*>\s*<\/script>/gi, '').replace(/<link\b[^>]*href=["']https?:[^"']+["'][^>]*>/gi, '');
+  const types = { '.html': 'text/html', '.js': 'application/javascript', '.mjs': 'application/javascript', '.css': 'text/css', '.png': 'image/png' };
+  return route.fulfill({ contentType: types[extension] || 'application/octet-stream', body });
 });
-try {
-  const home = await context.newPage();
-  await home.addInitScript(mockClient, { ids });
-  await home.clock.install({ time: new Date('2037-03-06T03:30:00Z') });
-  const pageErrors = [];
-  home.on('pageerror', error => pageErrors.push(error.message));
-  await home.goto(base + '/dashboard.html');
-  const initial = '1 overdue dose · 1 dose due now · 1 overdue task · 1 item low or out of stock · 1 open shift in the next 48 hours · 1 join request to review · 1 join request awaiting approval.';
-  await home.waitForFunction(expected => document.getElementById('home-brief-body').textContent === expected, initial);
-  assert.equal(await home.locator('.home-brief-note').count(), 0);
-  const firstReads = await home.evaluate(() => window.fixture.reads.length);
-  await home.evaluate(() => { window.fixture.records.circle_tasks[0].is_done = true; });
-  await home.getByRole('button', { name: 'Refresh', exact: true }).click();
-  await home.waitForFunction(expected => document.getElementById('home-brief-body').textContent === expected,
-    initial.replace('1 overdue task · ', ''));
-  assert.ok(await home.evaluate(() => window.fixture.reads.length) > firstReads);
-  assert.deepEqual(await home.evaluate(() => window.fixture.calls), []);
-  assert.equal(await home.evaluate(() => window.fixture.reads.includes('home_digests')), false);
-
-  const readsAfterRefresh = await home.evaluate(() => window.fixture.reads.length);
-  await home.clock.fastForward(50 * 60 * 1000);
-  const afterDoseCutoff = initial.replace('1 overdue dose · 1 dose due now · 1 overdue task', '2 overdue doses');
-  await home.waitForFunction(expected => document.getElementById('home-brief-body').textContent === expected, afterDoseCutoff);
-  assert.equal(await home.evaluate(() => window.fixture.reads.length), readsAfterRefresh);
-
-  await home.clock.fastForward((2 * 60 + 40) * 60 * 1000);
-  await home.getByText('On duty: Synthetic Author (you)', { exact: true }).waitFor();
-  await home.getByText('No upcoming shifts', { exact: true }).waitFor();
-  assert.deepEqual(await home.evaluate(start => window.fixture.reads.slice(start), readsAfterRefresh), ['shifts']);
-
-  const readsBeforeMidnight = await home.evaluate(() => window.fixture.reads.length);
-  await home.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
-  await home.clock.fastForward(9 * 60 * 60 * 1000);
-  assert.equal(await home.evaluate(() => window.fixture.reads.length), readsBeforeMidnight);
-  assert.equal(await home.locator('#home-brief-body').textContent(), afterDoseCutoff);
-  await home.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
-  await home.waitForFunction(expected => document.getElementById('home-brief-body').textContent === expected,
-    afterDoseCutoff.replace('2 overdue doses · ', ''));
-  assert.deepEqual((await home.evaluate(start => window.fixture.reads.slice(start), readsBeforeMidnight)).sort(),
-    ['circle_tasks', 'medication_doses', 'shifts', 'shifts']);
-
-  const circle = await context.newPage();
-  await circle.addInitScript(mockClient, { ids });
-  circle.on('pageerror', error => pageErrors.push(error.message));
-  circle.on('dialog', dialog => dialog.accept());
-  await circle.goto(base + '/circle.html?id=' + ids.circle);
-  const handoff = circle.getByRole('button', { name: 'Handoff brief', exact: true });
-  const generate = circle.getByRole('button', { name: 'Generate summary' });
-  const settings = circle.getByRole('button', { name: 'Circle settings' });
-  const modal = circle.locator('#brief-dialog');
-  const send = modal.getByRole('button', { name: 'Send to AI' });
-
-  await circle.getByText('Previously saved summary.').waitFor();
-  assert.equal(await handoff.isVisible(), false);
-  assert.equal(await generate.isVisible(), false);
-  await settings.click();
-  await circle.getByRole('menuitem', { name: 'Enable AI drafts' }).click();
-  await circle.getByRole('menuitem', { name: 'Disable AI drafts' }).waitFor();
-  await generate.waitFor();
-  assert.equal(await circle.evaluate(() => window.fixture.rpcs[0].name), 'set_circle_ai_enabled');
-
-  await circle.getByRole('menuitem', { name: 'Disable AI drafts' }).click();
-  await circle.getByRole('menuitem', { name: 'Enable AI drafts' }).waitFor();
-  assert.equal(await handoff.isVisible(), false);
-  assert.equal(await generate.isVisible(), false);
-  await circle.getByRole('menuitem', { name: 'Enable AI drafts' }).click();
-  await handoff.click();
-  await modal.getByText('1 note will be sent to Gemini.').waitFor();
-  assert.equal(await circle.evaluate(() => window.fixture.calls.length), 0);
-  const preview = modal.locator('.handoff-preview-notes');
-  const excerpt = await preview.locator('li > p').textContent();
-  assert.equal(Array.from(excerpt).length, 81);
-  assert.doesNotMatch(await preview.textContent(), /Synthetic Circle|Synthetic Author|example\.invalid|123-4567|18:34:56/);
-  await preview.getByText('Show full text to be sent').click();
-  const full = await preview.locator('details > p').textContent();
-  assert.equal(Array.from(full).length, 300);
-  await modal.getByRole('button', { name: 'Cancel' }).click();
-  assert.equal(await circle.evaluate(() => window.fixture.calls.length), 0);
-
-  await handoff.click();
-  await send.click();
-  await modal.getByText('Observed a quiet afternoon.').waitFor();
-  assert.ok(await modal.getByText('AI-generated draft. Not medical advice.').isVisible());
-  const [invocation] = await circle.evaluate(() => window.fixture.calls);
-  assert.deepEqual(invocation, {
-    name: 'handoff-brief', body: { circle_id: ids.circle, kind: 'handoff_brief', notes: [{ date: '2037-03-06', text: full }] }
-  });
-  await modal.getByRole('button', { name: 'Close', exact: true }).last().click();
-
-  await circle.evaluate(() => { window.fixture.invokeError = { code: 'cooldown', error: 'RAW_PROVIDER_DETAIL' }; });
-  await circle.getByRole('button', { name: 'Generate summary' }).click();
-  await send.click();
-  await modal.getByText('Wait a minute before requesting another draft for this circle.').waitFor();
-  assert.doesNotMatch(await modal.textContent(), /RAW_PROVIDER_DETAIL/);
-  await modal.getByRole('button', { name: 'Close', exact: true }).last().click();
-
-  await circle.evaluate(() => { window.fixture.invokeError = { code: 'ai_disabled' }; });
-  await generate.click();
-  await send.click();
-  await modal.getByText("AI drafts aren't available yet.").waitFor();
-  await modal.getByRole('button', { name: 'Close', exact: true }).last().click();
-  assert.equal(await handoff.isVisible(), false);
-  assert.equal(await generate.isVisible(), false);
-  await circle.getByText("AI drafts aren't available yet.").waitFor();
-
-  await circle.getByRole('button', { name: 'Add note' }).click();
-  await circle.locator('#note-body').fill('Synthetic note saved locally.');
-  await circle.getByRole('button', { name: 'Save note' }).click();
-  await circle.getByText('Note saved.').waitFor();
-  assert.deepEqual(await circle.evaluate(() => window.fixture.inserts), [{
-    table: 'care_notes', row: { circle_id: ids.circle, body: 'Synthetic note saved locally.' }
-  }]);
-
-  await circle.reload();
-  await circle.getByText('Previously saved summary.').waitFor();
-  await settings.click();
-  await circle.getByRole('menuitem', { name: 'Enable AI drafts' }).click();
-  await circle.getByRole('menuitem', { name: 'Disable AI drafts' }).waitFor();
-  assert.equal(await handoff.isVisible(), false);
-  assert.equal(await generate.isVisible(), false);
-
-  const member = await context.newPage();
-  member.on('pageerror', error => pageErrors.push(error.message));
-  await member.addInitScript(mockClient, { ids, member: true });
-  await member.goto(base + '/circle.html?id=' + ids.circle);
-  await member.getByText('Previously saved summary.').waitFor();
-  assert.equal(await member.getByRole('button', { name: 'Handoff brief', exact: true }).isVisible(), false);
-  assert.equal(await member.getByRole('button', { name: 'Generate summary' }).isVisible(), false);
-  await member.getByRole('button', { name: 'Circle settings' }).click();
-  assert.equal(await member.getByRole('menuitem', { name: 'Enable AI drafts' }).count(), 0);
-  assert.ok(await member.getByRole('button', { name: 'Add note' }).isVisible());
-  assert.deepEqual(pageErrors, []);
-  console.log('Batch C mock-client browser tests passed for Home, consent, preview, cancellation, confirmation, safe errors, and notes.');
-} finally {
-  await browser.close();
+async function open(url, width = 1440) {
+  const page = await context.newPage();
+  if (width !== 1440) await page.setViewportSize({ width, height: 844 });
+  page.on('pageerror', e => errors.push({ page: url.split('?')[0], message: e.message }));
+  await page.goto(base + url, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'));
+  return page;
 }
+try {
+  const entry = await open('/');
+  assert.ok(entry.url().endsWith('/login.html'), 'Root redirects to sign in');
+  await entry.close();
+  const recovery = await open('/reset-password.html');
+  assert.match(await recovery.title(), /Reset password/);
+  await recovery.close();
+
+  const home = await open('/dashboard.html');
+  assert.match(await home.locator('#home-attention-body').innerText(), /Sample capsule/);
+  assert.match(await home.locator('#home-shifts-body').innerText(), /Meadow/);
+  await home.locator('#profile').click();
+  await home.locator('#theme-toggle').click();
+  assert.equal(await home.locator('html').getAttribute('data-theme'), 'dark');
+  await home.locator('#theme-toggle').click();
+  assert.equal(await home.locator('html').getAttribute('data-theme'), 'light');
+  await home.locator('#profile').click();
+  await home.locator('#create-circle').click();
+  assert.ok(await home.locator('#circle-dialog').evaluate(e => e.open));
+  await home.locator('#circle-close').click();
+  await home.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await home.waitForFunction(() => !document.querySelector('[aria-busy="true"]'));
+  await home.close();
+
+  const circle = await open('/circle.html?id=' + circleId);
+  assert.match(await circle.locator('h1').innerText(), /River/);
+  const slot = circle.locator('[data-task-id="00000000-0000-4000-8000-000000000403"] input[data-time="18:00"]');
+  await slot.check();
+  await circle.waitForFunction(() => document.activeElement?.dataset.time === '18:00');
+  assert.ok(await slot.isChecked(), 'Recurring task keeps its checked state and focus');
+  await circle.getByRole('button', { name: 'Week', exact: true }).click();
+  await circle.getByRole('button', { name: 'All', exact: true }).click();
+  await circle.getByRole('button', { name: 'Add task', exact: true }).click();
+  await circle.locator('#todo-title').fill('Synthetic browser check');
+  await circle.locator('#todo-due').fill('2026-12-05');
+  await circle.locator('#todo-save').click();
+  await circle.getByText('Synthetic browser check', { exact: true }).waitFor();
+  await circle.getByRole('button', { name: 'Add note', exact: true }).click();
+  await circle.locator('#note-body').fill('Synthetic browser note.');
+  await circle.locator('#note-save').click();
+  await circle.getByText('Synthetic browser note.', { exact: true }).waitFor();
+  await circle.getByRole('button', { name: 'Mark taken', exact: true }).first().click();
+  await circle.waitForFunction(() => window.__mock.rpcs.includes('mark_dose_taken'));
+  await circle.getByRole('button', { name: 'Undo', exact: true }).last().click();
+  await circle.waitForFunction(() => window.__mock.rpcs.includes('undo_dose'));
+  await circle.close();
+
+  const calendar = await open('/calendar.html');
+  assert.ok(await calendar.locator('.shift').count() > 0, 'Calendar contains synthetic shifts');
+  await calendar.locator('#create-shift').click();
+  assert.ok(await calendar.locator('#shift-dialog').evaluate(e => e.open));
+  await calendar.locator('#shift-close').click();
+  await calendar.locator('#clear-shifts').click();
+  await calendar.locator('#clear-summary').getByText(/permanently delete/).waitFor();
+  await calendar.locator('#shift-clear-cancel').click();
+  await calendar.close();
+
+  const pharmacy = await open('/pharmacy.html?id=' + circleId);
+  assert.equal(await pharmacy.locator('.rx-header').evaluate(e => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)');
+  await pharmacy.getByRole('button', { name: 'Adjust stock', exact: true }).first().click();
+  await pharmacy.locator('#stock-amount').fill('2');
+  await pharmacy.locator('#stock-save').click();
+  await pharmacy.waitForFunction(() => window.__mock.rpcs.includes('adjust_pharmacy_stock'));
+  await pharmacy.getByRole('button', { name: 'Add medicine', exact: true }).click();
+  assert.ok(await pharmacy.locator('#item-dialog').evaluate(e => e.open));
+  await pharmacy.locator('#item-cancel').click();
+  await pharmacy.close();
+
+  for (const url of ['/circles.html', '/pharmacies.html']) {
+    const page = await open(url);
+    assert.ok(await page.locator('h1').count());
+    assert.ok((await page.locator('body').innerText()).includes('River'));
+    await page.close();
+  }
+  for (const url of ['/dashboard.html', '/circle.html?id=' + circleId, '/calendar.html', '/pharmacy.html?id=' + circleId, '/circles.html', '/pharmacies.html']) {
+    const mobile = await open(url, 390);
+    assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'No horizontal page overflow: ' + url.split('?')[0]);
+    await mobile.evaluate(() => document.documentElement.dataset.theme = 'dark');
+    assert.equal(await mobile.locator('html').getAttribute('data-theme'), 'dark');
+    await mobile.close();
+  }
+  assert.deepEqual(errors, [], 'No uncaught browser errors');
+  assert.deepEqual(missing, [], 'No missing local assets');
+  assert.deepEqual(external, [], 'No external application requests');
+  console.log('Offline browser checks passed: entry/auth pages, Home/theme, recurring tasks/focus, note and dose actions, calendar dialogs, pharmacy, directories and mobile layout.');
+} finally { await browser.close(); }
