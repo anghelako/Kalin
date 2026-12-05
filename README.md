@@ -166,6 +166,7 @@ The baseline is a structure-only snapshot targeting a fresh Supabase PostgreSQL 
 | [20261128110000_edit_shifts.sql](supabase/migrations/20261128110000_edit_shifts.sql) | Owner shift edits with start-time and past-date guards |
 | [20261130100000_care_chat.sql](supabase/migrations/20261130100000_care_chat.sql) | Private chat reservations and per-member rate limits |
 | [20261203090000_care_chat_owner_edits.sql](supabase/migrations/20261203090000_care_chat_owner_edits.sql) | Owner update grants for medication schedule fields |
+| [20261205092304_allow_join_request_retry.sql](supabase/migrations/20261205092304_allow_join_request_retry.sql) | Allow declined applicants to submit another pending request for owner approval |
 
 [Manual validation and rollback scripts](supabase/migrations/manual) are separate from forward migrations. Review dependencies and recovery before using them.
 

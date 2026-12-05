@@ -70,8 +70,8 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
 
   & :is(
     .side, .home-card, .panel:not(.rx-header), .page-state, .cal-panel, .rx-card,
-    .rx-stat, .requests,
-    .crc-card:not(.crc-skeleton), .circle-card:not(.home-circle-pending), .circle-state
+    .rx-stat:not(.rx-stat-low, .rx-stat-out, .rx-stat-soon), .requests,
+    .crc-card:not(.crc-skeleton, .crc-pending), .circle-card:not(.home-circle-pending), .circle-state
   ),
   & #circles.home-card {
     background-color: var(--glass-bg);
@@ -79,6 +79,15 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
     box-shadow: var(--glass-highlight), var(--glass-border), var(--shadow-1);
     -webkit-backdrop-filter: var(--glass-card-filter, var(--glass-filter));
     backdrop-filter: var(--glass-card-filter, var(--glass-filter));
+  }
+
+  /* Join requests are rows within Needs attention, sharing its existing surface. */
+  & .home-attention #requests {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   /* Recessed liquid glass for nested rows and sub-containers */

@@ -259,6 +259,8 @@ html[data-theme="dark"] .wg-day.today small { color: #0b1220b8; }
 
 /* Dark panels */
 html[data-theme="dark"] body.app dialog .dlg-head { background: #1f2d4a; }
+/* Shared dialog copy otherwise inherits the fixed light-theme text color. */
+html[data-theme="dark"] .dlg-body { color: var(--ink); }
 html[data-theme="dark"] body.app .circle-hero { background: linear-gradient(120deg, #14233f, #193760); }
 html[data-theme="dark"] body.app-v2 .home-brief { background: linear-gradient(110deg, #14233f, #153155); }
 
@@ -315,7 +317,7 @@ html[data-theme="dark"] body.app .shift.open {
 }
 
 /* Panels and cards share a rule with the hero, so the generator skipped them */
-html[data-theme="dark"] body.app :is(.panel, .page-state, .cal-panel, .rx-card, .rx-stat) {
+html[data-theme="dark"] body.app :is(.panel, .page-state, .cal-panel, .rx-card) {
   background: #141c2e;
 }
 
