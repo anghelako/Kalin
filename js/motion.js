@@ -116,67 +116,41 @@
   window.KalinToast = { show: showToast };
 
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
-  const supportsViewTransition = 'onpagereveal' in window &&
-    typeof CSS !== 'undefined' && CSS.supports?.('view-transition-name: none');
   const progress = document.getElementById('home-progress-body');
   const observer = progress && new MutationObserver(drawProgress);
-  let leaving = false;
-  let leaveTimer = null;
+  const progressAnimations = new Set();
+  let progressDrawn = false;
 
   const stopEntrance = () => {
     observer?.disconnect();
     body.classList.remove('kalin-enter', 'kalin-page-enter');
-  };
-
-  const resetLeave = () => {
-    leaving = false;
-    clearTimeout(leaveTimer);
-    body.classList.remove('kalin-page-leave');
+    for (const animation of progressAnimations) animation.cancel();
+    progressAnimations.clear();
   };
 
   addEventListener('pagereveal', ({ viewTransition }) => {
-    resetLeave();
-    if (!viewTransition) return;
+    if (!viewTransition || !motion.matches) return;
     stopEntrance();
     root.classList.add('kalin-vt');
     const finish = () => root.classList.remove('kalin-vt');
     viewTransition.finished.then(finish, finish);
   });
   addEventListener('pageshow', event => {
-    resetLeave();
     if (event.persisted) stopEntrance();
   });
-
-  // Fallback exit animation for browsers without cross-document View Transitions.
-  if (!supportsViewTransition) {
-    document.addEventListener('click', event => {
-      if (leaving || !motion.matches || event.defaultPrevented || event.button !== 0 ||
-          event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const link = event.target?.closest?.('a[href]');
-      if (!link || link.hasAttribute('download') || link.target && link.target !== '_self') return;
-      let target;
-      try {
-        target = new URL(link.href, location.href);
-      } catch {
-        return;
-      }
-      if (target.origin !== location.origin) return;
-      if (target.pathname === location.pathname && target.search === location.search) return;
-
-      event.preventDefault();
-      leaving = true;
-      body.classList.remove('kalin-page-enter');
-      body.classList.add('kalin-page-leave');
-      leaveTimer = setTimeout(() => { location.assign(target.href); }, 160);
-    });
-  }
-
-  const syncVisibility = () => root.classList.toggle('kalin-hidden', document.hidden);
+  // Navigation stays immediate; unsupported browsers use only the arrival fade.
+  addEventListener('pagehide', stopEntrance);
+  motion.addEventListener('change', () => {
+    if (!motion.matches) stopEntrance();
+  });
+  const syncVisibility = () => {
+    root.classList.toggle('kalin-hidden', document.hidden);
+    if (document.hidden) stopEntrance();
+  };
   document.addEventListener('visibilitychange', syncVisibility);
   syncVisibility();
 
-  body.classList.add('kalin-enter');
-  if (motion.matches) body.classList.add('kalin-page-enter');
+  if (motion.matches && !document.hidden) body.classList.add('kalin-enter', 'kalin-page-enter');
   setTimeout(stopEntrance, 1200);
   if (motion.matches && observer) {
     observer.observe(progress, { childList: true });
@@ -184,31 +158,23 @@
   }
 
   function drawProgress() {
+    if (progressDrawn) return;
     const numbers = progress.querySelectorAll('.home-ring-number');
     if (numbers.length !== 3) return;
     observer.disconnect();
     if (!body.classList.contains('kalin-enter') || !motion.matches || document.hidden) return;
-    const easing = getComputedStyle(body).getPropertyValue('--ease-out').trim();
+    progressDrawn = true;
+    const easing = getComputedStyle(body).getPropertyValue('--ease-out').trim() || 'ease-out';
     for (const number of numbers) {
       const arc = number.parentElement.querySelector('.home-ring-arc');
-      if (!arc) continue;
-      const final = number.textContent;
-      const [count, total] = final.split('/');
-      const length = arc.getAttribute('stroke-dasharray').split(' ')[0];
-      const frame = strokeDashoffset => ({ strokeDashoffset, strokeDasharray: length + ' 1' });
-      const draw = arc.animate([frame(length), frame('0')], { duration: 700, easing });
-      const tick = () => {
-        if (!motion.matches) draw.finish();
-        if (draw.playState === 'finished') {
-          number.textContent = final;
-          return;
-        }
-        const fraction = draw.effect.getComputedTiming().progress ?? 0;
-        const label = Math.round(count * fraction) + '/' + total;
-        if (number.textContent !== label) number.textContent = label;
-        requestAnimationFrame(tick);
-      };
-      tick();
+      if (!arc || typeof arc.animate !== 'function') continue;
+      const final = arc.getAttribute('stroke-dasharray');
+      if (!(parseFloat(final) > 0)) continue;
+      // Draw from the existing start point; keep the actual count readable throughout.
+      const draw = arc.animate([{ strokeDasharray: '0 1' }, { strokeDasharray: final }],
+        { duration: 560, easing });
+      progressAnimations.add(draw);
+      draw.onfinish = draw.oncancel = () => progressAnimations.delete(draw);
     }
   }
 })();

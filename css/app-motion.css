@@ -12,9 +12,13 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
   html.kalin-hidden &::before { animation-play-state: paused; }
 
   & :is(.circle-skel, .crc-skeleton)::after {
-    animation-duration: 320ms;
-    animation-iteration-count: 1;
+    animation-duration: 1400ms;
+    animation-iteration-count: 2;
   }
+
+  /* Reading a card or opening its menu should not move the whole panel. */
+  & :is(.home-card, .panel, .rx-card):hover,
+  & #circles.home-card:hover { transform: none !important; }
 
   @media (max-width: 680px), (prefers-reduced-motion: reduce) {
     & :is(.home-card, .panel, .rx-card, .circle-card, .crc-card):hover,
@@ -31,16 +35,14 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
   @view-transition { navigation: auto; }
 
   :root {
-    --motion-vt-in: 300ms;
-    --motion-vt-out: 160ms;
-    --motion-vt-tab: 320ms;
+    --motion-vt-in: 240ms;
+    --motion-vt-out: 120ms;
   }
 
   @media (max-width: 680px) {
     :root {
-      --motion-vt-in: 220ms;
-      --motion-vt-out: 120ms;
-      --motion-vt-tab: 224ms;
+      --motion-vt-in: 180ms;
+      --motion-vt-out: 90ms;
     }
   }
 
@@ -48,7 +50,14 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
     background-color: var(--app-bg, #f0f4f9);
     pointer-events: none;
   }
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+  ::view-transition-group(root),
+  ::view-transition-group(kalin-main),
+  ::view-transition-group(kalin-brand),
+  ::view-transition-group(kalin-tabs),
+  ::view-transition-group(kalin-bottombar),
+  ::view-transition-group(kalin-account),
+  ::view-transition-group(kalin-rail),
+  ::view-transition-old(*), ::view-transition-new(*) {
     animation: none;
   }
   ::view-transition-old(*) { visibility: hidden; }
@@ -60,6 +69,19 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
     animation: kalin-vt-in var(--motion-vt-in) cubic-bezier(.22, 1, .36, 1) both;
   }
 
+  /* Preserve the browser's generated position/size keyframes for the active pill. */
+  ::view-transition-group(kalin-active-tab) {
+    animation-duration: 280ms;
+    animation-timing-function: cubic-bezier(.22, 1, .36, 1);
+  }
+  ::view-transition-old(kalin-active-tab) {
+    visibility: visible;
+    animation: kalin-nav-fade-out 120ms ease-out both;
+  }
+  ::view-transition-new(kalin-active-tab) {
+    animation: kalin-nav-fade-in 180ms ease-out both;
+  }
+
   body > :is(.main, .page) {
     view-transition-name: kalin-main;
   }
@@ -68,27 +90,15 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
     animation: kalin-vt-in var(--motion-vt-in) cubic-bezier(.22, 1, .36, 1) both;
   }
 
-  body.kalin-page-leave {
-    pointer-events: none;
-  }
-
-  body.kalin-page-leave > :is(.main, .page) {
-    animation: kalin-vt-out var(--motion-vt-out) ease-out both;
-  }
-
   html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
     --ease-spring: var(--ease-out);
     --ease-in-out: cubic-bezier(.45, 0, .55, 1);
     --motion-factor: 1;
     --motion-menu: calc(var(--dur-1) * var(--motion-factor));
     --motion-menu-close: calc(100ms * var(--motion-factor));
-    --motion-dialog: calc(var(--dur-2) * var(--motion-factor));
+    --motion-dialog: calc(240ms * var(--motion-factor));
     --motion-message: calc(200ms * var(--motion-factor));
     --dur-3: 320ms;
-
-    @supports (animation-timing-function: linear(0, 1.05, 1)) {
-      --ease-spring: linear(0, .51 20%, .88 40%, 1.05 66%, 1.015 84%, 1);
-    }
 
     @media (max-width: 680px) {
       --motion-factor: .7;
@@ -98,6 +108,9 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
 
     & .app-header > .brand-mark { view-transition-name: kalin-brand; }
     & .app-header > .nav { view-transition-name: kalin-tabs; }
+    & .app-header > .nav .nav-item.active:not([aria-disabled="true"]) {
+      view-transition-name: kalin-active-tab;
+    }
     & .app-header > .app-account { view-transition-name: kalin-account; }
     & > .side { view-transition-name: kalin-rail; }
     @media (max-width: 680px) {
@@ -113,7 +126,7 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
     @supports (transition-behavior: allow-discrete) and (overlay: auto) {
       & dialog {
         opacity: 0;
-        transform: scale(.98);
+        transform: translateY(4px);
         transition: opacity var(--motion-menu), transform var(--motion-menu) var(--ease-out),
           display var(--motion-menu) allow-discrete, overlay var(--motion-menu) allow-discrete;
 
@@ -128,7 +141,7 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
 
           @starting-style {
             opacity: 0;
-            transform: translateY(8px) scale(.97);
+            transform: translateY(8px);
           }
         }
 
@@ -146,15 +159,18 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
 
     & :is(#profile-actions, #notification-panel, .settings-menu, .home-filter-options) {
       transform-origin: top right;
+      transform: translateY(4px);
       opacity: 0;
       pointer-events: none;
-      transition: opacity var(--motion-menu-close);
-      transition: opacity var(--motion-menu-close), display var(--motion-menu-close) allow-discrete,
+      transition: opacity var(--motion-menu-close), transform var(--motion-menu-close) var(--ease-out);
+      transition: opacity var(--motion-menu-close), transform var(--motion-menu-close) var(--ease-out),
+        display var(--motion-menu-close) allow-discrete,
         overlay var(--motion-menu-close) allow-discrete;
 
       &:is(:popover-open, :not([popover], [hidden])) {
         opacity: 1;
         pointer-events: auto;
+        transform: none;
         transition: opacity var(--motion-menu), transform var(--motion-menu) var(--ease-spring);
 
         @starting-style {
@@ -210,7 +226,10 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
     html[data-theme="dark"] & { --motion-filter-fill: #141c2e; }
 
     & :is(.btn-create, .btn-solid, .btn-ghost, .home-brief-action) {
-      transition: opacity var(--motion-menu);
+      transition: opacity var(--motion-menu), background-color var(--motion-menu),
+        color var(--motion-menu), border-color var(--motion-menu),
+        box-shadow var(--motion-menu), filter var(--motion-menu),
+        transform var(--motion-menu) var(--ease-out), scale 200ms var(--ease-out);
       &:disabled { opacity: .78; }
     }
 
@@ -225,7 +244,7 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
         border: 1px solid currentColor;
         border-inline-end-color: transparent;
         border-radius: 50%;
-        animation: kalin-busy-spin 320ms linear infinite;
+        animation: kalin-busy-spin 800ms linear infinite;
       }
     }
 
@@ -237,17 +256,16 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
       }
 
       & :is(button:enabled, .btn-ghost:not(.crc-open), .app-header .nav-item:not([aria-disabled])) {
-        transition: scale 240ms var(--ease-spring), opacity var(--motion-menu);
+        transition: scale 200ms var(--ease-out), transform 200ms var(--ease-out),
+          opacity var(--motion-menu), background-color var(--motion-menu),
+          color var(--motion-menu), border-color var(--motion-menu),
+          box-shadow var(--motion-menu), filter var(--motion-menu);
         &:active {
           transform: none;
           scale: .97;
           transition-duration: 80ms;
           transition-timing-function: var(--ease-out);
         }
-      }
-
-      & :is(.btn-create, .btn-solid):enabled:hover {
-        box-shadow: inset 0 1px 0 rgb(255 255 255 / .25);
       }
 
       & .side .circle-link:not([aria-disabled]):hover .swatch { transform: scale(1.06); }
@@ -281,7 +299,32 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
     }
 
     @media (hover: none) {
-      & :is(button:enabled, a[href]):active { transition: opacity 80ms var(--ease-out); }
+      & :is(button:enabled, a[href]):active {
+        scale: .98;
+        transition-duration: 80ms;
+      }
+    }
+
+    /* Keep the pill anchored while its icon gives hover and press feedback. */
+    & .app-header > .nav .nav-item {
+      transform: none;
+      scale: 1;
+      filter: none;
+      box-shadow: none;
+      transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+
+      & svg {
+        transition: transform 200ms var(--ease-out);
+      }
+      &:active svg { transform: scale(.9); }
+    }
+    @media (hover: hover) {
+      & .app-header > .nav .nav-item:not([aria-disabled="true"]):hover svg {
+        transform: translateY(-2px);
+      }
+      & .app-header > .nav .nav-item:not([aria-disabled="true"]):active svg {
+        transform: scale(.9);
+      }
     }
   }
 }
@@ -290,11 +333,12 @@ html body:is(.app-v2, .app.calendar-page, .app:where(:has(#circle-root))) {
   ::view-transition { display: none; }
 }
 
-@keyframes kalin-vt-out { to { opacity: 0; transform: translateY(-6px); } }
-@keyframes kalin-vt-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes kalin-vt-out { to { opacity: 0; } }
+@keyframes kalin-vt-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes kalin-menu-rise { from { transform: translateY(6px); } }
 @keyframes kalin-message-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes kalin-busy-spin { to { transform: rotate(1turn); } }
 @keyframes kalin-focus-in { from { opacity: 0; } }
 @keyframes kalin-stock-fill { from { opacity: .85; } }
-@keyframes kalin-active-ring { 50% { opacity: .65; } }
+@keyframes kalin-nav-fade-out { to { opacity: 0; } }
+@keyframes kalin-nav-fade-in { from { opacity: 0; } }

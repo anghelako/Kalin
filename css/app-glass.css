@@ -468,3 +468,17 @@ html body.app-v2 .rx-header {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+
+/* Keep Circles actions navy in both themes. */
+html body.app-v2.crc-page :is(#join-circle, #create-circle, .crc-open) {
+  background: #142b4d;
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 3px 10px rgb(8 18 36 / .16);
+
+  &:hover:not(:disabled) {
+    background: #1d3c65;
+    color: #fff;
+    filter: none;
+  }
+}

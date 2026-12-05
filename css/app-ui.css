@@ -1408,13 +1408,13 @@ body.app-v2 .home-next {
 body.app-v2 .home-next:hover { background: var(--app-soft); }
 body.app-v2 .home-attention-row { padding-block: 0; }
 body.app-v2 .home-attention #requests { padding: 0; margin: 0; border-radius: 0; }
-body.app-v2 .home-attention .request-row { padding-block: 0; flex-wrap: wrap; }
+body.app-v2 .home-attention .request-row { padding-block: 10px; flex-wrap: wrap; }
 body.app-v2 .home-attention .req-info { flex: 1 1 120px; min-width: 0; }
 body.app-v2 .home-attention .req-title { overflow-wrap: anywhere; }
 body.app-v2 .home-attention .req-sub { overflow-wrap: anywhere; }
 body.app-v2 .home-attention .req-avatar { width: 29px; height: 29px; }
-body.app-v2 .home-attention .req-actions { margin-left: auto; gap: 5px; }
-body.app-v2 .home-attention .req-actions .small { padding-inline: 10px; }
+body.app-v2 .home-attention .req-actions { margin-left: auto; gap: 8px; }
+body.app-v2 .home-attention .req-actions .small { padding-inline: 14px; }
 body.app-v2 .home-request-tail { display: flex; align-items: center; gap: 0; margin-left: auto; }
 body.app-v2 .home-request-tail .home-chip { margin-inline: 6px 0; }
 
@@ -1486,8 +1486,7 @@ body.app-v2 .home-activity-modal-list .home-row-text { white-space: normal; }
   body.app-v2 .home-attention .request-row {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 3px 8px;
-    padding-bottom: 6px;
+    gap: 8px;
   }
   body.app-v2 .home-attention .req-actions { grid-area: 2 / 2 / 3 / 4; justify-self: end; }
   body.app-v2 .home-request-tail { display: contents; }
