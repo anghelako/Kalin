@@ -20,103 +20,47 @@
 > [!WARNING]
 > Do not store sensitive care data until access rules have been independently reviewed and tested. Evaluate changes in a separately authorized environment with synthetic data.
 
-<div align="center">
+<h2 align="center">Screenshots</h2>
 
-## Screenshots
+<p align="center">Captured from the current app using synthetic demo data. Select a preview to open the full image.</p>
 
-Captured locally with synthetic demo data. Select an image to see it at full size.
-
-### Home overview
-
-<p align="center">
-  <a href="images/screenshots/home-desktop.png"><img src="images/screenshots/home-desktop.png" width="480" alt="Desktop Home with attention items, progress and next shifts"></a>
-</p>
+<p align="center"><strong>Home overview</strong><br>Attention items, daily progress and upcoming shifts.</p>
+<p align="center"><a href="images/screenshots/home-desktop.png"><img src="images/screenshots/home-desktop.png" width="480" alt="Home with the daily brief, attention items, progress and upcoming shifts"></a></p>
 
 <table align="center">
   <tr>
-    <td width="50%" align="center" valign="top">
-      <p><strong>Care circle</strong></p>
-      <a href="images/screenshots/circle-desktop.png"><img src="images/screenshots/circle-desktop.png" width="260" alt="Circle duty, medication, tasks, shifts and Care Chat"></a>
-    </td>
-    <td width="50%" align="center" valign="top">
-      <p><strong>Calendar</strong></p>
-      <a href="images/screenshots/calendar.png"><img src="images/screenshots/calendar.png" width="260" alt="Weekly calendar with shift times and assignment controls"></a>
-    </td>
+    <td width="50%" align="center" valign="top"><strong>Care circle</strong><br><a href="images/screenshots/circle-desktop.png"><img src="images/screenshots/circle-desktop.png" width="260" alt="Care circle showing on-duty status, medication, recurring tasks, open shifts and Care Chat"></a><br>Daily care and shared tasks in one place.</td>
+    <td width="50%" align="center" valign="top"><strong>Calendar</strong><br><a href="images/screenshots/calendar.png"><img src="images/screenshots/calendar.png" width="260" alt="Weekly calendar showing shift times and caregiver assignments"></a><br>Shift times, assignments and open slots.</td>
   </tr>
   <tr>
-    <td width="50%" align="center" valign="top">
-      <p><strong>Virtual pharmacy</strong></p>
-      <a href="images/screenshots/pharmacy.png"><img src="images/screenshots/pharmacy.png" width="260" alt="Medicine inventory with stock and expiry indicators"></a>
-    </td>
-    <td width="50%" align="center" valign="top">
-      <p><strong>Circle directory</strong></p>
-      <a href="images/screenshots/circles.png"><img src="images/screenshots/circles.png" width="260" alt="Care-circle directory and membership controls"></a>
-    </td>
+    <td width="50%" align="center" valign="top"><strong>Virtual pharmacy</strong><br><a href="images/screenshots/pharmacy.png"><img src="images/screenshots/pharmacy.png" width="260" alt="Medicine inventory with stock counts, expiry dates and adjustment controls"></a><br>Inventory, stock alerts and expiry tracking.</td>
+    <td width="50%" align="center" valign="top"><strong>Circle directory</strong><br><a href="images/screenshots/circles.png"><img src="images/screenshots/circles.png" width="260" alt="Directory of synthetic care circles"></a><br>Find and open your care circles.</td>
   </tr>
 </table>
 
-<details>
-<summary>Mobile Home preview</summary>
+<div align="center">
 
-<p align="center">
-  <a href="images/screenshots/home-mobile.png"><img src="images/screenshots/home-mobile.png" width="180" alt="Home overview with bottom navigation on a mobile viewport"></a>
-</p>
+<details><summary>Mobile Home preview</summary>
+
+<p align="center"><a href="images/screenshots/home-mobile.png"><img src="images/screenshots/home-mobile.png" width="180" alt="Home on a phone, with attention items and bottom navigation"></a><br>The same care overview in a narrow-screen layout.</p>
 
 </details>
 
 </div>
 
-## Features
+<h2 align="center">Features</h2>
 
-**Care coordination**
+- Care circles with invite codes, owner approval, editable details and member departure.
+- Custom and overnight shifts, volunteering, release, owner editing and bulk deletion.
+- On-duty status, recurring tasks with individual time slots, and Today/Week/All filters.
+- Medication schedules, dose recording and undo, stock adjustments and movement history.
+- Home attention items, daily progress, upcoming shifts and a locally assembled brief.
+- Light/dark themes, responsive layouts, keyboard menus and shared confirmation dialogs.
+- Optional Care Chat for lookups and confirmed notes, doses, tasks, shifts, inventory and schedule actions. Owner actions still require owner permissions.
 
-- Create circles, join with an invite code and review requests as the owner.
-- Volunteer for open shifts or release your assignment before its start.
-- Create, edit and delete shifts as owner, including previews for bulk deletion.
-- Set specific shift times, including shifts that continue past midnight.
-- See who is on duty now, using assignment-name snapshots where available.
-- Add one-off or recurring tasks, tick individual repeating time slots, and filter Today, Week or All.
-- Prepare care notes through Care Chat and save them after confirmation.
-- Edit circle details and control optional AI consent as the owner.
+Care Chat and summary/handoff drafts require explicit deployment flags and per-circle consent; the source defaults to disabled. Home’s local brief does not call an AI provider.
 
-**Medication and inventory**
-
-- Create medication schedules, mark doses taken and undo dose records.
-- Track stock, low-stock and expiry indicators, adjustments and movement history.
-- Keep inventory changes in controlled database functions and a stock ledger.
-
-**Home and interface**
-
-- Review Needs attention, daily progress, next shifts and recent activity.
-- Read a locally assembled Home brief; it does not call an AI provider.
-- Use shared Asia/Manila date and shift-boundary helpers.
-- Switch between light and dark themes; the initial choice follows the device setting.
-- Use responsive layouts, labeled dialogs, live status regions and keyboard-operated menus.
-
-Optional Care Chat supports circle lookups and confirmed actions for notes, doses, tasks, shifts, inventory and medication schedules. Owner actions still require owner permissions. Saved summaries and handoff drafts are separate from Home’s local brief. Both Edge Functions require explicit deployment flags and per-circle consent; the source defaults to disabled.
-
-## How it works
-
-Static pages use a shared Supabase client. Table policies and controlled functions govern access in the supplied schema; live configuration still requires independent verification.
-
-```mermaid
-flowchart LR
-  Browser[Static browser pages] --> Auth[Supabase Auth]
-  Browser --> DB[Postgres with RLS]
-  Browser --> RPC[Controlled RPC functions]
-  RPC --> DB
-  Optional[Optional Care Chat and drafts] --> Edge[Edge Functions]
-  Edge --> DB
-  Edge --> Provider[Gemini]
-```
-
-- **Join:** `request_to_join` records a request; owner approval adds membership.
-- **Claim:** `claim_shift` locks and checks membership, availability and the Manila start cutoff; the UI reloads after a result.
-- **Record:** `mark_dose_taken` records a dose and stock movement; `undo_dose` restores the recorded deduction and writes its reversal.
-
-## Roles and permissions
-
-The creator is the circle owner. The supplied ownership guards prevent transferring the creator or removing the owner membership while the circle exists.
+<h2 align="center">Roles and permissions</h2>
 
 | Action | Owner | Member |
 |---|---|---|
@@ -131,37 +75,27 @@ The creator is the circle owner. The supplied ownership guards prevent transferr
 | Undo doses | Any authorized dose | Own dose within 15 minutes |
 | Leave circle | Delete the circle instead | Yes |
 
-Leaving releases assignments whose Manila end time has not passed, including overnight shifts. Completed shift-name snapshots and care history remain in the circle. See [database rules](#database-rules) and the [custom-time migration](supabase/migrations/20261128090000_shift_custom_times.sql) for the implemented departure behavior.
+The creator remains the owner. Owners delete the circle instead of leaving. Member departure releases shifts whose Manila end time has not passed, including overnight shifts; completed name snapshots and care history remain.
 
-## Tech stack
+<h2 align="center">Getting started</h2>
 
-| Layer | Implementation |
-|---|---|
-| Frontend | HTML, CSS and vanilla JavaScript; classic scripts |
-| Backend | Supabase/PostgreSQL, RLS policies and RPC functions |
-| Authentication | Supabase JS `2.45.4`, pinned in page CDN URLs |
-| Optional backend | Deno Edge Functions with Gemini; disabled by default |
-| Hosting | Static files; no build step |
-| Tests | Node.js built-in test runner with mocks; separate browser harnesses |
-| Fonts | Figtree and Inter from Google Fonts |
-
-## Getting started
-
-### Prerequisites and clone
-
-Use your own Supabase project and a static server such as VS Code Live Server. Node.js is needed for local checks. The static app has no build step. Local test scripts use Node.js built-ins and require no dependency installation.
+Kalin uses static HTML, CSS and vanilla JavaScript, Supabase/PostgreSQL, and Supabase JS `2.45.4`. There is no build step or dependency installation for the app and Node test suites. Fonts are Figtree and Inter.
 
 ```sh
 git clone https://github.com/anghelako/Kalin.git
 cd Kalin
 ```
 
-### Set up Supabase
+1. Create your own Supabase project. Review the migrations below and rehearse in a disposable environment.
+2. Apply applicable SQL files one at a time in filename order using the SQL Editor. Stop on errors; never rerun the baseline over an existing database.
+3. Set your project URL and public publishable/anon key in [js/supabase.js](js/supabase.js). Keep privileged and provider keys server-side.
+4. Check email confirmation, the backend password policy, Auth Site URL, and local/hosted redirects for [dashboard.html](dashboard.html) and [reset-password.html](reset-password.html). The forms require at least eight password characters.
+5. Serve the repository root with Live Server at `http://127.0.0.1:5500`. [index.html](index.html) redirects to sign-in. Never open pages through `file://`.
 
 > [!NOTE]
-> The baseline header describes a structure-only snapshot targeting a fresh Supabase PostgreSQL 17 environment. It explicitly says it has not been tested on a fresh database. Existing projects must retain their migration history.
+> The baseline is a structure-only snapshot targeting a fresh Supabase PostgreSQL 17 environment. Its header says fresh-database execution has not been tested. Preserve existing migration history.
 
-Review [deploy and operations](#deploy-and-operations), back up the target environment and rehearse in a disposable project. Run applicable files one at a time in the SQL Editor in filename order. Stop on errors. Do not rerun the baseline over an existing database.
+<details><summary>Migration order and purpose</summary>
 
 | File | Purpose |
 |---|---|
@@ -176,75 +110,37 @@ Review [deploy and operations](#deploy-and-operations), back up the target envir
 | [20261130100000_care_chat.sql](supabase/migrations/20261130100000_care_chat.sql) | Private chat reservations and per-member rate limits |
 | [20261203090000_care_chat_owner_edits.sql](supabase/migrations/20261203090000_care_chat_owner_edits.sql) | Owner update grants for medication schedule fields |
 
-Manual validation/rollback scripts in [supabase/migrations/manual](supabase/migrations/manual) are separate from forward migrations. Review dependencies and recoverability before rollback; reverse the original batches C, B, then A only when applicable. Migration comments are historical records, not evidence of this checkout's live deployment state.
+[Manual validation and rollback scripts](supabase/migrations/manual) are separate from forward migrations. Review dependencies and recovery before using them.
 
-1. Create your own project and review the applicable schema sources.
-2. Replace the project URL and public publishable/anon key in [js/supabase.js](js/supabase.js). Never put a privileged or service-role key in browser code.
-3. Check email confirmation and the backend password policy against the app's eight-character signup/reset minimum.
-4. Configure Auth Site URL and allowed redirects for your local and hosted origins, including [dashboard.html](dashboard.html) and [reset-password.html](reset-password.html).
-5. Keep provider credentials server-side. Leave optional handoff generation disabled unless separately reviewed and authorized.
+</details>
 
-### Run locally
-
-Serve the repo root with Live Server at `http://127.0.0.1:5500`. [index.html](index.html) redirects to [login.html](login.html), with a plain link fallback. Never use `file://` URLs.
-
-### Run checks
-
-Run syntax checks and the test suites:
+<h3 align="center">Local checks</h3>
 
 ```sh
 npm run check
 npm test
 ```
 
-The scripts in [package.json](package.json) check JavaScript syntax and run every pure-JavaScript frontend and Edge Function suite. No package installation is needed.
+These commands check JavaScript syntax and run the frontend and Edge Function tests with mocks. The [offline browser harness](supabase/tests/batch_c_browser.mjs) runs with `npm run test:browser` and an existing Playwright/Chromium installation. Set `BATCH_C_PLAYWRIGHT_JS` and `BATCH_C_CHROMIUM` when needed. It uses synthetic data and blocks external requests; it does not verify hosted services or real accounts.
 
-The [browser harness](supabase/tests/batch_c_browser.mjs) uses synthetic data and blocks external requests. Run `npm run test:browser` with an existing Playwright/Chromium installation; `BATCH_C_PLAYWRIGHT_JS` and `BATCH_C_CHROMIUM` can point to those installations. It checks pages, dialogs, task/dose actions and disabled chat consent, themes and mobile layouts. These checks do not validate hosted services or real accounts.
+<h2 align="center">Project structure</h2>
 
-## Project structure
-
-```text
-.
-├── README.md             # Overview and setup
-├── package.json          # Dependency-free test commands
-├── scripts/              # JavaScript syntax checker
-├── index.html            # Static sign-in redirect
-├── login.html            # Sign-in and signup entry point
-├── reset-password.html   # Password recovery
-├── dashboard.html        # Home overview
-├── circles.html          # Circle directory
-├── circle.html           # One care circle
-├── calendar.html         # Weekly shifts
-├── pharmacies.html       # Pharmacy directory
-├── pharmacy.html         # Circle inventory
-├── js/                   # Browser scripts and shared helpers
-├── css/                  # Shared and page styles
-├── images/               # Logo and favicon
-├── tests/                # Frontend/task/theme tests and browser harness
-└── supabase/             # Migrations, functions and handoff tests
-```
-
-<details>
-<summary>Script and style map</summary>
-
-| Files | Responsibility |
+| Path | Purpose |
 |---|---|
-| [js/login.js](js/login.js), [js/reset-password.js](js/reset-password.js), [js/supabase.js](js/supabase.js) | Auth forms and public client configuration |
-| [js/dashboard.js](js/dashboard.js), [js/shell.js](js/shell.js) | Shared bootstrap, account/navigation controls and circle mutations |
-| [js/home.js](js/home.js), [js/circles.js](js/circles.js), [js/pharmacies.js](js/pharmacies.js) | Home overview and directories |
-| [js/circle.js](js/circle.js), [js/todo.js](js/todo.js), [js/calendar.js](js/calendar.js) | Circle panels, recurring tasks and shifts |
-| [js/pharmacy-core.js](js/pharmacy-core.js), [js/pharmacy.js](js/pharmacy.js), [js/medication.js](js/medication.js) | Inventory, schedules and doses |
-| [js/confirm.js](js/confirm.js), [css/confirm.css](css/confirm.css) | Shared confirmation and notice dialogs |
-| [js/kalin-time.js](js/kalin-time.js), [js/theme.js](js/theme.js), [js/motion.js](js/motion.js) | Manila dates/clock, theme and motion |
-| [css/login.css](css/login.css), [css/dashboard.css](css/dashboard.css), [css/app-ui.css](css/app-ui.css) | Shared tokens, forms, layout and app components |
-| [css/circle.css](css/circle.css), [css/calendar.css](css/calendar.css), [css/pharmacy.css](css/pharmacy.css) | Page and medication styles |
-| [css/dark.css](css/dark.css), [css/app-glass.css](css/app-glass.css), [css/app-motion.css](css/app-motion.css) | Dark theme, glass surfaces and motion |
+| [index.html](index.html), [login.html](login.html), [reset-password.html](reset-password.html) | Entry and authentication |
+| [dashboard.html](dashboard.html), [circles.html](circles.html), [circle.html](circle.html) | Home, directory and care circle |
+| [calendar.html](calendar.html), [pharmacies.html](pharmacies.html), [pharmacy.html](pharmacy.html) | Shifts and inventory |
+| [js/](js/), [css/](css/) | Browser behavior, shared helpers, themes and page styles |
+| [images/](images/) | Logo, favicon and README screenshots |
+| [supabase/migrations/](supabase/migrations/), [supabase/functions/](supabase/functions/) | Database history and optional Edge Functions |
+| [tests/](tests/), [supabase/tests/](supabase/tests/) | Frontend, backend-handler and browser checks |
+| [package.json](package.json), [scripts/check-js.cjs](scripts/check-js.cjs) | Dependency-free local check commands |
 
-</details>
+<h2 align="center">Database rules</h2>
 
-## Database rules
+The supplied SQL enables RLS for application tables and private reservation tables. These are source-defined rules, not a live-policy audit. “Members” includes the owner.
 
-The supplied SQL enables RLS on the tables below. These are source-defined permissions, not a live audit. Member includes the owner and means a current circle member.
+<details><summary>Tables and access</summary>
 
 | Table | Read | Write |
 |---|---|---|
@@ -265,14 +161,13 @@ The supplied SQL enables RLS on the tables below. These are source-defined permi
 | `private.ai_generation_reservations` | No direct browser access | Controlled generation routines |
 | `private.care_chat_reservations` | No direct browser access | Membership/consent-checked chat quota RPC |
 
-Chat reservations allow up to 50 messages per member per Manila day, with a two-second per-circle cooldown. Chat confirmations expire after five minutes; they are not stored as single-use actions.
+</details>
 
-Main browser RPCs include `request_to_join`, `respond_to_join_request`, `claim_shift`, `release_shift`, `create_pharmacy_item`, `adjust_pharmacy_stock`, `mark_dose_taken` and `undo_dose`. Authenticated clients cannot directly update stock balances; dose/stock functions maintain the ledger. See [Smoke test](#smoke-test) before rollout.
+Join requests and approvals use `request_to_join` and `respond_to_join_request`. Shift claims/releases use `claim_shift` and `release_shift`. Inventory and doses use `create_pharmacy_item`, `adjust_pharmacy_stock`, `mark_dose_taken` and `undo_dose`; stock balances and ledger entries stay inside controlled functions.
 
-Manila dates and shift boundaries use [js/kalin-time.js](js/kalin-time.js) and matching SQL helpers. Custom shifts may cross midnight; an end time earlier than the start ends the next day. The server rejects claim/release at or after the start and rejects edits once a shift has started. The old morning/evening slots are migration conversion defaults, not fixed current scheduling limits.
+[js/kalin-time.js](js/kalin-time.js) and SQL helpers use Asia/Manila dates and shift boundaries. An end time earlier than the start ends the next day. Claim, release and owner edits stop at shift start.
 
-<details>
-<summary>Stable database error messages</summary>
+<details><summary>Stable database error messages</summary>
 
 | Message | Meaning |
 |---|---|
@@ -287,54 +182,46 @@ Manila dates and shift boundaries use [js/kalin-time.js](js/kalin-time.js) and m
 | `circle_creator_immutable` / `circle_owner_immutable` | Ownership cannot be transferred or changed |
 | `circle_owner_cannot_leave` | Owner must delete the circle instead |
 
-Additional ownership guards emit `circle_owner_must_be_creator`, `circle_creator_must_be_owner` and `circle_owner_invariant_violation`. See [Batch B](supabase/migrations/20261123100000_batch_b_behavior.sql) for their conditions and [js/pharmacy-core.js](js/pharmacy-core.js) for customer-facing mappings.
+Ownership guards also include `circle_owner_must_be_creator`, `circle_creator_must_be_owner` and `circle_owner_invariant_violation`. See [Batch B](supabase/migrations/20261123100000_batch_b_behavior.sql) and [customer-facing mappings](js/pharmacy-core.js).
 
 </details>
 
-## Security and privacy
+<h2 align="center">Security and privacy</h2>
 
-- Only your project's public key belongs in browser configuration; provider and privileged credentials stay server-side.
-- RLS is enabled in the baseline for its application tables, in the task-completion migration for completion records, and in Batch C and the Care Chat migration for private reservations. This is source verification, not a live-policy audit.
-- Controlled stock/shift functions use caller checks and fixed search paths; review their privileged execution mode, grants and revoked public access when changing them.
-- Shared DOM helpers use `textContent` and element creation; keep user content out of `innerHTML`.
-- [.gitignore](.gitignore) excludes environment files, local Supabase state, dependencies and common export artifacts. This is not proof of a secret-free history.
+- Keep only public client credentials in browser code; never commit privileged or provider secrets.
+- Review RLS, function caller checks, grants and fixed search paths before backend changes.
+- Build user content with `textContent` and element creation; keep it out of `innerHTML`.
+- [.gitignore](.gitignore) excludes environment files, local backend state, dependencies and backups.
+- Chat confirmations expire after five minutes and lack single-use enforcement. Note minimization is not guaranteed de-identification.
 
-Not verified here: live RLS with real accounts, fresh-database migration execution, hosting headers/CSP, provider configuration or regulatory requirements. Do not report vulnerabilities in public issues; contact the maintainer privately through the [GitHub profile](https://github.com/anghelako).
+Live account/RLS tests, fresh-database migration execution, hosting headers and provider configuration remain unverified. Report vulnerabilities privately through the [maintainer’s GitHub profile](https://github.com/anghelako).
 
-## Deploy and operations
+<h2 align="center">Deploy and operations</h2>
 
-Host static files from the repo root, for example with GitHub Pages, with [index.html](index.html) as the entry point. Add the hosted origin and exact auth redirects to Supabase Auth URL Configuration; remove development localhost/wildcard entries from production settings. Static hosting does not deploy database migrations or Edge Functions. Optional backend configuration uses `HANDOFF_BRIEF_ENABLED` and `CARE_CHAT_ENABLED`, exact allowed-origin lists, `GEMINI_API_KEY` and `GEMINI_MODEL`; chat also requires a server-only `CARE_CHAT_ACTION_SECRET` of at least 32 characters. Keep all provider and action secrets in Edge Function settings. Back up affected schema/data and verify recovery before a separately authorized backend rollout; protect exports outside Git.
+Host static files from the repository root using [index.html](index.html). Add the hosted origin and exact redirects to Supabase Auth URL Configuration; remove development entries from production settings. Static hosting does not deploy migrations or Edge Functions. Back up affected data/schema before an authorized backend rollout.
 
-## Smoke test
+Optional backend settings include `HANDOFF_BRIEF_ENABLED`, `CARE_CHAT_ENABLED`, exact allowed-origin lists, `GEMINI_API_KEY` and `GEMINI_MODEL`. Chat also requires a server-only `CARE_CHAT_ACTION_SECRET` of at least 32 characters. Keep these secrets in Edge Function settings. The retired `home-digest` endpoint returns 410.
 
-Use a disposable, authorized environment and synthetic owner/member/outsider accounts. These checks have not been run against the live project.
+<h2 align="center">Smoke test</h2>
 
-- [ ] Verify signup confirmation, sign-in/sign-out, reset redirects, invite approval and outsider denial.
-- [ ] Claim/release before a Manila shift starts; verify stale actions and started edits are rejected, including with a device in another timezone.
-- [ ] Have two members claim one open shift; check that only one succeeds. Verify custom/overnight times and bulk-deletion previews.
-- [ ] Add one-off/recurring tasks, tick individual slots, and check date filters.
-- [ ] Mark a dose, check duplicate handling/stock history, undo, and verify member/owner undo rules.
-- [ ] Leave as a member; check eligible shifts reopen, completed names/history remain and circle access is lost. Check that an owner cannot leave.
-- [ ] Save a confirmed care note through chat; verify Home progress/attention, themes and the browser console.
-- [ ] Verify circle consent, disabled-deployment errors, chat confirmations and owner-only chat actions.
-- [ ] Verify RLS across the data tables with all three roles, including loss of access after departure.
+Use synthetic owner, member and outsider accounts in an authorized disposable environment.
 
-## Status and roadmap
+- [ ] Sign up, confirm email, sign in/out, reset a password, and approve an invite; deny outsider access.
+- [ ] Create/edit an overnight shift; check Manila cutoffs, concurrent claims and bulk deletion.
+- [ ] Tick recurring task slots; record and undo doses; verify stock and movement history.
+- [ ] Check departure releases eligible shifts, retains history and removes access; owners cannot leave.
+- [ ] Check optional AI consent, disabled-deployment errors, confirmed writes and owner-only actions.
+- [ ] Check Home progress, light/dark themes, mobile layouts and browser errors.
 
-| Status | Scope |
-|---|---|
-| Implemented | Circles/invites/departure, Home overview, custom/overnight shifts, owner shift edits and bulk deletion, recurring tasks, medications, inventory, confirmed care notes, Care Chat and themes |
-| Optional backend | Consent-gated Care Chat, summary/handoff generation; retired `home-digest` endpoint returns 410 |
-| Not built yet | Ownership transfer, shift swaps and a standalone note list/delete UI |
-| Known limitations | Baseline untested on a fresh database; live policies, hosting and provider behavior not verified here; chat confirmations lack single-use enforcement; note minimization is not guaranteed de-identification |
+<h2 align="center">Status and roadmap</h2>
 
-## Contributing
+Core circles, shifts, tasks, medication and inventory flows are implemented. Care Chat and draft generation are optional. Ownership transfer, shift swaps and a standalone note list/delete UI are not built. Source and mocked checks do not establish that a hosted deployment is correctly configured.
 
-Keep changes focused and preserve existing element IDs/helpers. Prefix page-specific globals because classic scripts share scope. Use [js/kalin-time.js](js/kalin-time.js) for shift and dose dates. Never insert user text through `innerHTML` or put privileged credentials in browser code. New tables need RLS and explicit grants; new functions must revoke execution from PUBLIC and grant only intended roles. Do not edit applied migration history. Run local checks before a pull request.
+<h2 align="center">Contributing</h2>
 
-<div align="center">
+Preserve element IDs and shared helpers; prefix page-specific globals because classic scripts share scope. Use the shared Manila-time helpers. New tables need RLS and explicit grants; new functions must revoke public execution and grant only intended roles. Preserve applied migrations and run local checks before a pull request.
 
-## Creators
+<h2 align="center">Creators</h2>
 
 <p align="center">
   <strong>Myk Angelo Tosino</strong><br>
@@ -342,14 +229,6 @@ Keep changes focused and preserve existing element IDs/helpers. Prefix page-spec
   <strong>Ian Gabriel Sayson</strong>
 </p>
 
-</div>
+<h2 align="center">License</h2>
 
-<div align="center">
-
-## License
-
-All rights reserved. No license file is supplied.
-
-Credits: Figtree and Inter fonts, and Supabase.
-
-</div>
+<p align="center">All rights reserved. No license file is supplied. Credits: Figtree, Inter and Supabase.</p>
