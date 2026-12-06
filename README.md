@@ -139,7 +139,7 @@ The creator remains the owner. Owners delete the circle instead of leaving. Owne
 
 3. **Create your backend.** Review the migration order below, then apply applicable files one at a time in the Supabase SQL Editor. Stop on errors and rehearse in a disposable environment.
 4. **Configure the browser client.** Set your project URL and public publishable/anon key in [js/supabase.js](js/supabase.js). Keep privileged and provider keys server-side.
-5. **Run locally.** Serve the repository root with Live Server at `http://127.0.0.1:5500` and open [index.html](index.html), which redirects to sign-in. Never open pages through `file://`.
+5. **Run locally.** Serve the repository root with Live Server at `http://127.0.0.1:5500` and open [index.html](index.html), which introduces the project and links to sign-in. Never open pages through `file://`.
 6. **Run the local checks.**
 
    ```sh
@@ -167,12 +167,15 @@ The baseline is a structure-only snapshot targeting a fresh Supabase PostgreSQL 
 | [20261130100000_care_chat.sql](supabase/migrations/20261130100000_care_chat.sql) | Private chat reservations and per-member rate limits |
 | [20261203090000_care_chat_owner_edits.sql](supabase/migrations/20261203090000_care_chat_owner_edits.sql) | Owner update grants for medication schedule fields |
 | [20261205092304_allow_join_request_retry.sql](supabase/migrations/20261205092304_allow_join_request_retry.sql) | Allow declined applicants to submit another pending request for owner approval |
+| [20261206131413_home_read_performance.sql](supabase/migrations/20261206131413_home_read_performance.sql) | Task and pending-request indexes, with cached user lookups in Home read policies |
 
 [Manual validation and rollback scripts](supabase/migrations/manual) are separate from forward migrations. Review dependencies and recovery before using them.
 
 </details>
 
 The [offline browser harness](supabase/tests/batch_c_browser.mjs) runs with `npm run test:browser` and an existing Playwright/Chromium installation. Set `BATCH_C_PLAYWRIGHT_JS` and `BATCH_C_CHROMIUM` when needed. It uses synthetic data and blocks external requests; it does not verify hosted services or real accounts.
+
+For an authorized live brief read test, run `node scripts/load-test-brief.mjs` and open the printed local address. Sign in with a sample account in that tab, return to `/__load-test`, and run the test. It ramps through 1, 20, and 200 concurrent brief loads, stops increasing load on errors, and saves timings to `output/brief-load-test.json`. Credentials and returned care records are not saved. This tests one account's brief queries; it does not establish capacity for 200 distinct accounts, login bursts, writes, or full-page rendering. Stop the server with Ctrl+C when finished.
 
 ## Project structure
 
@@ -285,6 +288,8 @@ Live account/RLS tests, fresh-database migration execution, hosting headers and 
 <details><summary>Deployment and optional backend settings</summary>
 
 Host static files from the repository root using [index.html](index.html). Add the hosted origin and exact redirects to Supabase Auth URL Configuration; remove development entries from production settings. Static hosting does not deploy migrations or Edge Functions. Back up affected data/schema before an authorized backend rollout.
+
+[vercel.json](vercel.json) sets browser security headers, including a Content Security Policy restricted to this site's assets, Google Fonts and the configured Supabase project. Update the policy if the backend URL changes. The pinned Supabase CDN script uses Subresource Integrity; recalculate its hash when changing the SDK version. These protections do not establish that access rules are correct or resolve a phishing classification by themselves.
 
 Optional backend settings include `HANDOFF_BRIEF_ENABLED`, `CARE_CHAT_ENABLED`, exact allowed-origin lists, `GEMINI_API_KEY` and `GEMINI_MODEL`. Chat also requires a server-only `CARE_CHAT_ACTION_SECRET` of at least 32 characters. Keep these secrets in Edge Function settings. The retired `home-digest` endpoint returns 410.
 

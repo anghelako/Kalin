@@ -363,6 +363,46 @@ test('Home excludes started shifts and Home and Circles prefer the duty snapshot
   assert.match(app.element('crc-grid').textContent, /On duty: Snapshot/);
 });
 
+test('Home shares in-flight reads and re-fetches date-scoped schedules after Manila midnight', async () => {
+  const app = harness();
+  app.element('notif').appendChild(new Element('span', 'dot'));
+  app.element('home-brief-body').closest = () => new Element('section');
+  app.load('home', 'window.home = { createSnapshot };');
+  const { createSnapshot } = app.context.window.home;
+  const first = createSnapshot(user);
+  const pending = first.schedules();
+  assert.equal(first.schedules(), pending, 'concurrent cards share one request');
+  await pending;
+  app.setNow('2026-11-23T01:01:00Z');
+  const sameDay = createSnapshot(user, first);
+  await sameDay.schedules();
+  assert.equal(app.queries.length, 1, 'minute updates use the existing cache');
+  app.setNow('2026-11-23T16:00:00Z');
+  const nextDay = createSnapshot(user, sameDay);
+  await nextDay.schedules();
+  assert.equal(app.queries.length, 2, 'tomorrow must not reuse today’s schedule filter');
+  assert.ok(app.queries[1].calls.some(call => call.join('|') === 'lte|start_date|2026-11-24'));
+  assert.ok(app.queries[1].calls.some(call => call.join('|') === 'or|end_date.is.null,end_date.gte.2026-11-24'));
+});
+
+test('Home paginates large task lists without duplicating requests between cards', async () => {
+  const app = harness();
+  app.element('notif').appendChild(new Element('span', 'dot'));
+  app.element('home-brief-body').closest = () => new Element('section');
+  const rows = Array.from({ length: 401 }, (_, i) => ({ id: String(i) }));
+  app.tables.circle_tasks = calls => {
+    const [, start, end] = calls.find(([method]) => method === 'range');
+    return rows.slice(start, end + 1);
+  };
+  app.load('home', 'window.home = { createSnapshot };');
+  const data = app.context.window.home.createSnapshot(user);
+  const [brief, progress] = await Promise.all([data.tasks(), data.tasks()]);
+  assert.equal(brief.length, 401);
+  assert.equal(brief, progress);
+  assert.equal(new Set(brief.map(row => row.id)).size, 401);
+  assert.equal(app.queries.length, 3, 'only one paginated read is shared by both cards');
+});
+
 test('Medication uses the Manila day window and re-reads doses after mark and undo rejections', async () => {
   const app = harness();
   app.tables.pharmacy_items = [item];

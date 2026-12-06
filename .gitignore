@@ -13,3 +13,7 @@ supabase/.branches/
 /KALIN_ARCHIVE_*/
 
 .finalize/
+
+# Local reports, browser captures and temporary verification files
+/output/
+/tmp/

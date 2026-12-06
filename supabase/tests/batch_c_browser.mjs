@@ -56,7 +56,10 @@ async function open(url, width = 1440) {
 }
 try {
   const entry = await open('/');
-  assert.ok(entry.url().endsWith('/login.html'), 'Root redirects to sign in');
+  assert.match(await entry.title(), /Kalin · Shared care/);
+  assert.equal(await entry.locator('a.button').getAttribute('href'), 'login.html');
+  await entry.locator('a.button').click();
+  assert.ok(entry.url().endsWith('/login.html'), 'Public introduction links to sign in');
   await entry.close();
   const recovery = await open('/reset-password.html');
   assert.match(await recovery.title(), /Reset password/);

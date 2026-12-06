@@ -88,7 +88,7 @@
 
         <p class="secure">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>
-          Encrypted &amp; private
+          Sign in with your Kalin account
         </p>
 
         <div class="or" id="or-text">New to Kalin?</div>
@@ -108,7 +108,7 @@
   </main>
 </div>
 
-<!-- Info pop-up. Replace the placeholder text below with your final, lawyer-reviewed copy. -->
+<!-- Project information and prototype limitations. -->
 <dialog id="info-dialog" aria-labelledby="info-title">
   <div class="dlg-head">
     <div>
@@ -122,19 +122,19 @@
 
   <div class="dlg-body">
     <section data-panel="privacy" data-title="Privacy">
-      <p class="updated">Last updated: [date]</p>
+      <p class="updated">Last updated: December 6, 2026</p>
       <h4>What we collect</h4>
       <p>Your name, email address, and the care information you and your family choose to add to Kalin.</p>
       <h4>How we use it</h4>
-      <p>Only to run your family’s care hub: sign-in, sharing updates with the people you invite, and sending account emails. We don’t sell your data or use it for advertising.</p>
+      <p>Kalin uses this information for account sign-in, account emails and the shared care features you choose to use. Supabase provides authentication and database hosting.</p>
       <h4>Who can see it</h4>
-      <p>Only you and the family members or caregivers you add to your hub.</p>
+      <p>Circle features are intended for approved members. This prototype’s hosted access rules have not been independently verified; do not add sensitive personal or care information.</p>
       <h4>Your choices</h4>
-      <p>You can ask us to export or delete your data at any time by contacting support.</p>
+      <p>Use synthetic demo information. Contact the maintainers through the <a href="https://github.com/anghelako/Kalin">project repository</a> to discuss data questions. Do not include private information in public issues.</p>
     </section>
 
     <section data-panel="terms" data-title="Terms of use">
-      <p class="updated">Last updated: [date]</p>
+      <p class="updated">Last updated: December 6, 2026</p>
       <h4>Using Kalin</h4>
       <p>Kalin helps families and care teams coordinate care. Keep your sign-in details private, and only invite people you trust.</p>
       <h4>Not medical advice</h4>
@@ -142,16 +142,16 @@
       <h4>Your content</h4>
       <p>You own the information you add. You’re responsible for having permission to share information about other people.</p>
       <h4>Changes</h4>
-      <p>We may update these terms and will let you know about significant changes.</p>
+      <p>This student prototype is under development. Check this page and the project repository for updates.</p>
     </section>
 
     <section data-panel="security" data-title="Security">
       <h4>How we protect your data</h4>
       <ul>
-        <li>All traffic is encrypted in transit with HTTPS.</li>
-        <li>Data is encrypted at rest on our database provider.</li>
-        <li>Each account can only access its own family’s information.</li>
-        <li>Passwords are stored securely and never visible to us.</li>
+        <li>The production site uses HTTPS for connections.</li>
+        <li>Kalin uses Supabase Auth for account authentication.</li>
+        <li>Database policies are intended to restrict circle information to approved members; hosted access still needs independent testing.</li>
+        <li>Use a password specifically for Kalin, not your email account password.</li>
       </ul>
       <h4>Keeping your account safe</h4>
       <p>Use a long, unique password and sign out on shared devices.</p>
@@ -174,7 +174,7 @@
   </div>
 </dialog>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o" crossorigin="anonymous"></script>
 <script src="js/supabase.js"></script>
 <script src="js/kalin-time.js"></script>
 <script src="js/login.js"></script>

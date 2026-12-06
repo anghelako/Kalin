@@ -116,11 +116,16 @@
         'id,circle_id,name,stock,low_stock_threshold,expires_on,is_active', row => row),
       schedules: () => query('schedules', 'medication_schedules',
         'id,circle_id,item_id,frequency,days_of_week,interval_days,times,start_date,end_date,is_active',
-        row => row.eq('is_active', true)),
+        row => row.eq('is_active', true).lte('start_date', today)
+          .or('end_date.is.null,end_date.gte.' + today), { scope: today }),
       doses: () => query('doses', 'medication_doses', 'id,circle_id,schedule_id,slot_date,slot_time',
         row => row.eq('status', 'taken').eq('slot_date', today), { scope: today }),
       tasks: () => query('tasks', 'circle_tasks', 'id,circle_id,title,due_date,is_done,frequency,days_of_week,interval_days,times,end_date',
-        row => row.lte('due_date', today), { scope: today }),
+        // Keep today's completed tasks for progress, unfinished one-off tasks for overdue alerts,
+        // and running recurring tasks. Historical completions are not needed on Home.
+        row => row.lte('due_date', today).or('due_date.eq.' + today +
+          ',and(frequency.eq.once,is_done.eq.false)' +
+          ',and(frequency.neq.once,or(end_date.is.null,end_date.gte.' + today + '))'), { scope: today }),
       taskSlots: () => query('taskSlots', 'circle_task_completions', 'id,circle_id,task_id,slot_time',
         row => row.eq('slot_date', today), { scope: today }),
       shifts: () => query('shifts', 'shifts', 'id,circle_id,shift_date,starts_at,ends_at,assigned_to,assigned_name,profiles:assigned_to(full_name)',
