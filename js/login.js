@@ -227,22 +227,8 @@ $('forgot').addEventListener('click', async () => {
   show('If an account exists for ' + email + ', a reset link is on its way.', 'ok');
 });
 
-/* ---------- Already signed in? Skip the form ---------- */
-
-(async () => {
-  try {
-    for (const store of [window.localStorage, window.sessionStorage]) {
-      const c = createKalinClient(store);
-      const { data } = await c.auth.getSession();
-      if (data.session) {
-        window.location.href = AFTER_LOGIN_URL;
-        return;
-      }
-    }
-  } catch (_) {
-    // No saved session: stay on the form
-  }
-})();
+// Always show the form when someone chooses to sign in or create an account.
+// A saved session must not redirect them before they can use either option.
 
 /* ---------- Info pop-up (Privacy / Terms / Security / Help) ---------- */
 
