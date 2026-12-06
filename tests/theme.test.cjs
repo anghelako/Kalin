@@ -30,15 +30,15 @@ function setup({ osDark = false, stored = null, existingButton = false } = {}) {
   return { root, store, toggle, menu, theme: context.window.KalinTheme, mediaListener: () => mediaListener };
 }
 
-test('follows the device setting until a choice is saved', () => {
+test('defaults to light even when the device uses dark mode', () => {
   assert.equal(setup({ osDark: false }).root.dataset.theme, 'light');
-  assert.equal(setup({ osDark: true }).root.dataset.theme, 'dark');
+  assert.equal(setup({ osDark: true }).root.dataset.theme, 'light');
 });
 
 test('a saved choice beats the device setting', () => {
   assert.equal(setup({ osDark: true, stored: 'light' }).root.dataset.theme, 'light');
   assert.equal(setup({ osDark: false, stored: 'dark' }).root.dataset.theme, 'dark');
-  assert.equal(setup({ osDark: true, stored: 'junk' }).root.dataset.theme, 'dark', 'bad values are ignored');
+  assert.equal(setup({ osDark: true, stored: 'junk' }).root.dataset.theme, 'light', 'bad values are ignored');
 });
 
 test('the profile menu button switches and remembers the theme', () => {
@@ -58,11 +58,11 @@ test('the profile menu button switches and remembers the theme', () => {
 test('the login theme button switches and remembers the theme', () => {
   const app = setup({ osDark: true, existingButton: true });
   assert.equal(app.menu.children.length, 0, 'login button is already present in the markup');
-  assert.equal(app.toggle.label.textContent, 'Light mode');
+  assert.equal(app.toggle.label.textContent, 'Dark mode');
   app.toggle.listeners.click();
-  assert.equal(app.root.dataset.theme, 'light');
-  assert.equal(app.store.get('kalin-theme'), 'light');
-  assert.equal(app.toggle.attributes['aria-label'], 'Switch to dark mode');
+  assert.equal(app.root.dataset.theme, 'dark');
+  assert.equal(app.store.get('kalin-theme'), 'dark');
+  assert.equal(app.toggle.attributes['aria-label'], 'Switch to light mode');
 });
 
 test('the login theme button stays in the panel on small screens', () => {

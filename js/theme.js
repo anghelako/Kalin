@@ -1,10 +1,9 @@
 /* Light / dark theme.
    Load this in <head> so the saved choice is applied before the page paints.
-   With no saved choice the theme follows the device setting. */
+   With no saved choice the theme defaults to light, regardless of device settings. */
 (function () {
   const KEY = 'kalin-theme';
   const root = document.documentElement;
-  const media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
   function saved() {
     try {
@@ -16,7 +15,7 @@
   }
 
   function current() {
-    return saved() || (media && media.matches ? 'dark' : 'light');
+    return saved() || 'light';
   }
 
   function apply() {
@@ -63,7 +62,6 @@
   }
 
   window.KalinTheme = { current, set };
-  if (media && media.addEventListener) media.addEventListener('change', apply);
   // Keep other open tabs in step
   window.addEventListener('storage', event => { if (event.key === KEY) apply(); });
 
